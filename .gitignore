@@ -1,0 +1,6 @@
+.env
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+web/node_modules/
+web/.next/

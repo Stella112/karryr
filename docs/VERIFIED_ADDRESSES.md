@@ -1,0 +1,54 @@
+# Verified addresses
+
+Checked 2026-11-30 with `cast chain-id`, `cast code`, `cast call`. "Bytes" = deployed bytecode length.
+
+## RPCs
+| Chain | RPC | `cast chain-id` |
+|---|---|---|
+| Reactive Lasna | https://lasna-rpc.rnk.dev/ | 5318007 ✅ |
+| Base Sepolia | https://sepolia.base.org | 84532 ✅ (public RPC; URL not in brief, confirmed by chain id) |
+| Unichain Sepolia | https://sepolia.unichain.org | 1301 ✅ (public RPC; URL not in brief, confirmed by chain id) |
+
+## External contracts
+| What | Chain | Address | Bytes | Status |
+|---|---|---|---|---|
+| Reactive callback proxy | Base Sepolia | 0x476F44b11F5C942c58f4c8E3d0300E5710743585 | 218 | ✅ code present |
+| Reactive callback proxy | Unichain Sepolia | 0x775c9B990ADe401060B78D0e98684eEf8d2466C1 | 218 | ✅ code present |
+| Reactive SYSTEM (from lib `AbstractReactive.sol`) | Lasna | 0x8888888888888888888888888888888888888888 | 239 | ✅ code present |
+| Aave v3 Pool | Base Sepolia | 0x8bAB6d1b75f19e9eD9fCe8b9BD338844fF79aE27 | 1853 | ✅ code present (proxy) |
+| Aave test USDC | Base Sepolia | 0xba50Cd2A20f6DA35D788639E581bca8d0B5d4D5f | 3981 | ✅ symbol USDC, 6 decimals |
+
+### Aave USDC reserve (`getConfiguration`)
+active=1, frozen=0, borrowingEnabled=1, paused=0, decimals=6, LTV=8250 → **active and borrowable** ✅
+
+## Library constants (from reactive-lib-omni source)
+- `SYSTEM` = 0x8888888888888888888888888888888888888888 (`src/base/AbstractReactive.sol`)
+- `REACTIVE_IGNORE` = 0xa65f96fc951c35ead38878e0f0b7a3c744a6f5ccc1476b313353ce31712313ad
+- Cron topics / emitter: not in the library; taken from https://dev.reactive.network/reactive-contracts and confirmed on Lasna (2026-11-30, blocks 9630804–9631104).
+
+## Cron (Lasna)
+Emitter `0x0000000000000000000000000000000000fffFfF` (LEGACY_SYSTEM_ADDR), 22151 bytes ✅. topic1 = Lasna block number, data empty. Subscribe with chainId = `block.chainid` (docs example).
+| Topic | topic0 | On-chain check (logs / 300 blocks) |
+|---|---|---|
+| Cron1 (~1 s) | 0xf02d6ea5c22a71cffe930a4523fcb4f129be6c804db50e4202fb4e0b07ccb514 | 301 ✅ |
+| Cron10 (~10 s) | 0x04463f7c1651e6b9774d7f85c85bb94654e3c46ca79b0c16fb16d4183307b687 | 30 ✅ |
+| Cron100 (~2 min) | 0xb49937fb8970e19fd46d48f7e3fb00d659deac0347f79cd7cb542f0fc1503c70 | 3 ✅ |
+| Cron1000 (~17 min) | 0xe20b31294d84c3661ddc8f423abb9c70310d0cf172aa2714ead78029b325e3f4 | docs only, UNVERIFIED on-chain (window too short) |
+| Cron10000 (~3 h) | 0xd214e1d84db704ed42d37f538ea9bf71e44ba28bc1cc088b2f5deca654677a56 | docs only, UNVERIFIED on-chain |
+
+## Funding / faucet (from https://dev.reactive.network/economy and /reactive-mainnet)
+- Fund reactive contracts with `SYSTEM.depositTo(address)` (settles debt first, then reserves). Plain transfers do NOT settle debt. Not yet called on-chain → UNVERIFIED until first use.
+- `coverDebt()` is our own wrapper around `_coverDebt()`; not on SYSTEM.
+- `--value` at deploy needs a payable constructor.
+- Faucet `request(address)` payable, 1 ETH → 100 lREACT, max 5 ETH per tx: Ethereum Sepolia 0x9b9BB25f1A81078C544C829c5EB7822d747Cf434, Base Sepolia 0x2afaFD298b23b62760711756088F75B7409f5967 (docs only; bytecode not yet checked).
+- Lasna explorer: https://lasna.reactscan.net/
+
+## KARRYR deployments
+### Phase 0 probe (2026-11-30) — same address on all three chains (deployer nonce 0)
+| Contract | Chain | Address | Deploy tx |
+|---|---|---|---|
+| ProbeOrigin | Base Sepolia | 0x022317C3B228e694AdFfFDf57fDBD29E6f4Ac0B2 | 0x832fe68cc64e03e7d5338a78d483e8d25fd7028fca38b664f0079ed8bb8c3e55 |
+| ProbeDest | Unichain Sepolia | 0x022317C3B228e694AdFfFDf57fDBD29E6f4Ac0B2 | see broadcast; `_CALLBACK_SENDER` read back = reactive ✅ |
+| ProbeReactive | Lasna | 0x022317C3B228e694AdFfFDf57fDBD29E6f4Ac0B2 | 0xb00f0c0f8f44762c5884a811c529fe4c2f55e7ea0103e1a25bc15d319bfd53d7 |
+- `SYSTEM.depositTo` confirmed working: tx 0x01e45074665872d7abd96525bc2747946f793a89215a35061d522ccb2c889021 (2 lREACT; contract debt 0 after).
+- Deployer: 0xd76fd4ED9A8FF2CC31CaFd5B6fBeB280925Bb235 (testnet only).
