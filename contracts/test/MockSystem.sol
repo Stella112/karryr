@@ -15,6 +15,9 @@ contract MockSystem {
     }
 
     Sub[] public subs;
+    uint256 public unsubCount;
+    bool public light; // only count callbacks (gas measurement without mock storage cost)
+    uint256 public lightCount;
     ISystemContract.CallbackConfiguration_V_1_0[] internal cbs;
     mapping(address => uint256) public debts;
 
@@ -28,10 +31,20 @@ contract MockSystem {
         subs.push(Sub(a, b, c, d, e, f));
     }
 
-    function unsubscribe(uint256, address, uint256, uint256, uint256, uint256) external {}
+    function unsubscribe(uint256, address, uint256, uint256, uint256, uint256) external {
+        unsubCount++;
+    }
 
     function requestCallbackV_1_0(ISystemContract.CallbackConfiguration_V_1_0 memory c) external {
+        if (light) {
+            lightCount++;
+            return;
+        }
         cbs.push(c);
+    }
+
+    function setLight(bool l) external {
+        light = l;
     }
 
     function subCount() external view returns (uint256) {
