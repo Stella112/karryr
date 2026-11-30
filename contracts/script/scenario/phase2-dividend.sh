@@ -23,7 +23,8 @@ tx() { local out; out=$(cast send "$@" --private-key "$K"); echo "$out" | grep -
 ts() { cast block "$(cast receipt "$1" blockNumber --rpc-url "$2")" -f timestamp --rpc-url "$2"; }
 now() { cast block latest -f timestamp --rpc-url "$1"; }
 wait_until() { while [ "$(now "$2")" -lt "$1" ]; do timeout 2 tail -f /dev/null || true; done; }
-L0=$(cast block-number --rpc-url "$L")
+L0=$(cast block-number --rpc-url "$L"); U0=$(cast block-number --rpc-url "$U")
+BU=$(j "['unichainSepolia']['bridge']")
 
 ISSUE_TX=$(tx "$SB" "issue(address,uint256)" "$ALICE" 1000000000000000000000 --rpc-url "$B"); echo "issue $ISSUE_TX"
 CAROL_TX=$(tx "$SB" "transferRaw(address,uint256)" "$CAROL" 200000000000000000000 --rpc-url "$B"); echo "to carol $CAROL_TX"
@@ -47,6 +48,10 @@ done
 [ "$ST" -ge 3 ] || { echo "dividend did not open (state $ST)" >&2; }
 
 BOB_MINT_BAL=$(cast call "$SU" "rawBalanceOf(address)(uint256)" "$BOB" --rpc-url "$U" | awk '{print $1}')
+MINT=$(cast logs --from-block "$U0" --to-block latest --address "$BU" "$(cast keccak 'BridgeMint(bytes32,address,uint256,uint256)')" --rpc-url "$U" --json | python -c "
+import sys,json;L=json.load(sys.stdin);print(L[0]['transactionHash'],int(L[0]['data'][66:130],16)) if L else print('none 0')")
+read MINT_TX MINT_TS <<< "$MINT"; echo "bob mint $MINT_TX at $MINT_TS (rt+$((MINT_TS - RT))) bobRaw=$BOB_MINT_BAL"
+[ "$BOB_MINT_BAL" = 300000000000000000000 ] || { echo "bob's mint did not land" >&2; exit 1; }
 ENT_A=$(cast call "$PB" "entitlement(uint256,address)(uint256)" "$AID" "$ALICE" --rpc-url "$B" | awk '{print $1}')
 ENT_C=$(cast call "$PB" "entitlement(uint256,address)(uint256)" "$AID" "$CAROL" --rpc-url "$B" | awk '{print $1}')
 ENT_B=$(cast call "$PU" "entitlement(uint256,address)(uint256)" "$AID" "$BOB" --rpc-url "$U" | awk '{print $1}')
@@ -110,7 +115,7 @@ cat > "$OUT" <<JSON
  "holders":{"alice":"$ALICE","carol":"$CAROL","bob":"$BOB"},
  "txs":{"issue":"$ISSUE_TX","toCarol":"$CAROL_TX","declare":"$DECL_TX","bridgeBurn":"$BURN_TX",
         "pushPayBase1":"$PAY_B1","pushPayUni1":"$PAY_U1","pushPayBase2":"$PAY_B2","pushPayUni2":"$PAY_U2"},
- "bridgeBurnTs":$BURN_TS,
+ "bridgeBurnTs":$BURN_TS,"bobMintTx":"$MINT_TX","bobMintTs":$MINT_TS,
  "reactive":{"fundRequestTxs":$FUNDREQ,"states":$STATES,"invariant":$INV_JSON,"dividendBalance":$BAL_JSON},
  "entitlements":{"aliceBase":"$ENT_A","carolBase":"$ENT_C","bobUni":"$ENT_B","bobBase":"$ENT_B_ON_BASE"},
  "paidEventCounts":{"baseFirst":$N_B1,"uniFirst":$N_U1,"baseSecond":$N_B2,"uniSecond":$N_U2},

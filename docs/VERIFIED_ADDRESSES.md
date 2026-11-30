@@ -65,3 +65,24 @@ Emitter `0x0000000000000000000000000000000000fffFfF` (LEGACY_SYSTEM_ADDR), 22151
 | KarryrBridge | Unichain Sepolia | 0x78BE12bFa211bC017FaC12d74642C64Fd01E5A8A |
 Both Controls' `_CALLBACK_SENDER` read back = Register ✅. Register funded via depositTo (tx 0xda2578109b296ca89dea2832648991ed3be67dbfad2b63290cb2a000a02a79b2), debt 0.
 Unused: two orphaned KarryrControl deploys on each of Base/Unichain from failed script runs (deployer nonces 7–8 Base, 1–2 Unichain); not referenced anywhere.
+
+### Phase 2 v2 — CURRENT (2026-11-30) — full record in `evidence/deploy-phase2.json`
+| Contract | Chain | Address |
+|---|---|---|
+| KarryrRegister (MINT_GAS 600k) | Lasna | 0x78BE12bFa211bC017FaC12d74642C64Fd01E5A8A |
+| KarryrIssuer | Base Sepolia | 0x7ADbcdAEb4513921162868F51fACCF19bAAEDbC0 |
+| KarryrControl | Base Sepolia | 0xfDE061dC45aC59ED889188f42ae8b52BdD83c538 |
+| KarryrStock (kAAPL) | Base Sepolia | 0x1e6DeCc0399B3D293D17BeF5BF54b22552987A73 |
+| KarryrBridge | Base Sepolia | 0x3298A8DD324E9FFe697e0b5E650a56b68960dF57 |
+| kUSD | Base Sepolia | 0xF3D5859526139ad60a4B4d8cdAca060dC2E735E4 |
+| KarryrPayout | Base Sepolia | 0x3A2C1EE21Cc13011d4F6aaf795Bce6DEB7E1bf54 |
+| KarryrControl | Unichain Sepolia | 0xf72112C5A6DE7Ed3ab77159e23f8eA7A7B560316 |
+| KarryrStock (kAAPL) | Unichain Sepolia | 0x2ec59794b9a577ee8d561fe1b392A0a4A6b9216b |
+| KarryrBridge | Unichain Sepolia | 0x7631cf8c3114fe350b9E3A37A6f5c0c6DC7cB99e |
+| kUSD | Unichain Sepolia | 0x37DeA27621f845f4e88807466CB66ad0B881B1bF |
+| KarryrPayout | Unichain Sepolia | 0xBFBebdbA9dB34936F177B4e3Da6CE9848E43AFCC |
+Note: deployer nonces coincide across chains, so some addresses repeat across chains/versions (e.g. Unichain v2 Stock = Base v1-phase2 Control address). Always read the chain column.
+
+### Superseded
+- Phase 2 v1 (`evidence/deploy-phase2-v1.json`): Register 0x9b9FDaAF94733C2B6Ef36d7a8047197b9448Cf2c (MINT_GAS 300k, mint callback OOG). 300 kAAPL permanently in transit there.
+- Phase 1 (`evidence/deploy-phase1.json`): Register 0xa1B9129569908BbD7a2894161b087153Fc3f8902.

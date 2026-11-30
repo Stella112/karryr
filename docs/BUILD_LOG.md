@@ -53,3 +53,26 @@
 - callback mint + Ack (Unichain, ts 1796071504, +34 s): 0x0ae34a92ff0763e00c0a8d335314f0850afd484366cd39869177cc277d460861
 - Ledger samples: t+9 s and t+24 s base 900 / uni 0 / inTransit 100 / total 1000 holds=true; t+42 s base 900 / uni 100 / inTransit 0 holds=true. Real chain rawTotalSupply: Base 900e18, Unichain 100e18 = mirror.
 - After: cronOn=false, Register debt 0, Unichain Control debt 0.
+
+## 2026-11-30 — Phase 2: Record Date + Proof (gate PASSED on v2)
+**Design (logged before coding):**
+- Point-in-time balances by snapshot-on-write: while a dividend is ARMED, the first event dated after the record time that touches a holder / a chain's supply / total issuance stores the pre-event value. Stock events now carry the origin `block.timestamp` (`Issued`, `RawTransfer`).
+- In transit at the record time = burned <= rt and (unminted, or minted > rt) → credited to the recipient on the destination chain.
+- Cash: issuer pre-deposits kUSD in each chain's KarryrPayout (reserve, 1M kUSD each); the fund command earmarks exactly that chain's share. No cross-chain cash movement (P2 netting is later).
+- One ARMED dividend at a time; a dividend whose record time has already passed on Lasna is rejected. Max 24 holders per chain at the cut (demo scale; gas).
+- States: ARMED → FUNDING (cut + fund commands) → OPEN (both Acks) → PAYING → CLOSED; FAILED if a Lasna-side invariant fails (no fund commands).
+**Finding (test):** a missed holder-to-holder transfer leaves the Register self-consistent (supply = holder sum), so Lasna cannot detect it. Fix, per the brief's "re-verify on the destination": KarryrStock keeps timestamped balance and supply checkpoints; KarryrPayout checks every holder's raw amount against `rawBalanceAt(holder, rt)`, the holder sum against `rawTotalSupplyAt(rt)`, and each credit against the bridge's mint record. Any mismatch reverts: no Ack, the action never opens.
+**Deviations:** `fund` + `setEntitlements` are one call (`fundAndSet`, data passed as one ABI blob via `Control.dividendFund`). `KarryrBridge.minted` is now a view over a `mints` record (recipient, amount, time). Solidity `via_ir` + optimizer enabled (stack depth).
+**Tests:** 38/38 (Probe 7, Phase1 16, Phase2 15): matrix 1-6, rounding residual, second dividend rejected, sell-after-rt keeps entitlement, payout guards, insufficient reserve → no Ack, cut gas estimate 404k (< 700k).
+**Live run v1 (Register 0x9b9F…):** dividend correct and paid once (alice 250, carol 100, bob 150 kUSD; second push paid 0; Invariant + DividendBalance hold; CLOSED). **But Bob's bridge mint was lost**: tx 0xbc14649f1369c104b120753830734f72c23867ce9af503d79465b9d9d6eaf8e2 on Unichain, proxy tx status success, inner `mintRaw` OutOfGas — with a 300k callback limit the proxy forwarded only ~119k (checkpoints raised mint cost to ~130k). Tests missed it because the harness forwarded the full limit.
+- Fix: `MINT_GAS` 600k; harness now subtracts a measured 181k proxy overhead; regression confirmed (300k fails in harness, 600k passes). Redeployed everything as v2 (callback sender is immutable). Deploy script now aborts on a failed create; Unichain public RPC nonce lag handled with retries.
+- v1 evidence kept as `evidence/phase2-dividend-v1-1796077095.json`; 300 kAAPL remain in transit on v1 permanently (no resend path until the Phase 5 watchdog).
+**Live gate run v2** (`evidence/phase2-dividend-1796077722.json`, script `contracts/script/scenario/phase2-dividend.sh`): action 1, 0.5 kUSD/share, rt 1796077722.
+- issue 1000 → alice: 0xa11d1cd08114984241efa5cc007c1bc38bcf22db3e2a6fcaa8d5de9dbefa5af6; 200 → carol: 0x31a04aeb58851f51545cc311b0dbab2d9f12e09b58a2c900ed6c589ca2006f93
+- declare: 0x24a7393aa16de95db92e5389002c0f333536ebabc1424d192bd4218a9f5c0592
+- bridge 300 → bob, burn at rt-9: 0x33cf192ca1be87de93f305d98c5088140e4cb400a904a73dd5609ee320f1ffda; mint on Unichain at rt+27: 0x62ec394e00bdc2291716b9e38d96b35f9b837febab3cb222a24d9e9d58c5db11
+- cut on Lasna (Invariant + DividendBalance + 2 fund requests): 0x0c69663aa8575de4e0a907bfdc24d9a3ec4b60d6e2802f9a443b0d20629193f7 — base 700, uni 0, inTransit 300, total 1000, holds=true; total 500 = allocated 500 + withheld 0 + residual 0
+- entitlements: alice 250 kUSD (Base), carol 100 (Base), bob 150 (Unichain), bob on Base 0
+- pay: Base 0x9b302c7c5367030c1e00bfa5c0fa1728ab393d2b399ad0129291153ce906b560 (2 Paid), Unichain 0xb0d09e4619809efd4a8043ddf6b2a55af5951fb9bd6fe70790a5f089ef658b4e (1 Paid); second pushes 0xd98b3219…31f9a / 0x14b1aacd…24d5 emitted 0 Paid
+- Register states 1→2→3→4→5 (CLOSED); after: cronOn=false, debt 0, live invariant holds, mirror supply = chain supply (700 / 300).
+**Funds:** Unichain deployer 0.0017 ETH (low), Lasna deployer 1.68 lREACT, Base 0.095 ETH.
