@@ -4,110 +4,216 @@ pragma solidity ^0.8.29;
 import {AbstractReactive} from "reactive-lib/base/AbstractReactive.sol";
 import {ISystemContract} from "reactive-lib/interfaces/ISystemContract.sol";
 
-/// @title KarryrRegister — the official cross-chain record (Phase 1: supply + in-transit mirror, delayed bridge mints).
-/// @notice Supply and in-transit are mirrored only from Issued / BridgeBurn / BridgeMint, so each reaction moves the
-///         ledger atomically. Values are signed so that out-of-order or missing events surface as a failed invariant
-///         instead of a reverted (and therefore lost) reaction.
+/// @title KarryrRegister — the official cross-chain record of kAAPL.
+/// @notice Phase 1: supply + in-transit mirror, delayed bridge mints.
+///         Phase 2: per-holder balances, record-date snapshot, dividend state machine, KARRYR Proof invariants.
+///
+/// Point-in-time balances use snapshot-on-write: while a dividend is Armed, the first event dated after the record
+/// time that touches a holder (or a chain's supply, or total issuance) stores the pre-event value. At the cut the
+/// record-time value is the snapshot if taken, else the live value. Every stock event carries its origin timestamp.
+///
+/// In transit at the record time = burned at or before it and not minted by it. Those units are credited to the
+/// transfer's recipient on the destination chain; the source chain no longer holds them (they were burned).
 contract KarryrRegister is AbstractReactive {
     // Cron: https://dev.reactive.network/reactive-contracts, verified on Lasna 2026-11-30 (docs/VERIFIED_ADDRESSES.md)
     address internal constant CRON_EMITTER = 0x0000000000000000000000000000000000fffFfF;
     uint256 internal constant CRON10 = 0x04463f7c1651e6b9774d7f85c85bb94654e3c46ca79b0c16fb16d4183307b687;
 
-    uint256 internal constant T_ISSUED = uint256(keccak256("Issued(address,uint256)"));
+    uint256 internal constant T_ISSUED = uint256(keccak256("Issued(address,uint256,uint256)"));
+    uint256 internal constant T_RAW = uint256(keccak256("RawTransfer(address,address,uint256,uint256)"));
     uint256 internal constant T_BURN =
         uint256(keccak256("BridgeBurn(bytes32,address,address,uint256,uint256,uint256,uint256)"));
     uint256 internal constant T_MINT = uint256(keccak256("BridgeMint(bytes32,address,uint256,uint256)"));
     uint256 internal constant T_ACK = uint256(keccak256("Ack(bytes32,uint256)"));
+    uint256 internal constant T_DIV = uint256(keccak256("DividendDeclared(uint256,uint256,uint256,uint256)"));
+    uint256 internal constant T_PAID = uint256(keccak256("Paid(uint256,address,uint256,uint256)"));
 
     uint64 public constant MINT_GAS = 300_000;
-    /// @dev 6 x (register work + ~45k measured live per requestCallback) keeps a tick well under the 700k budget.
+    uint64 public constant FUND_GAS = 2_000_000;
     uint256 public constant MAX_PER_TICK = 6;
+    uint256 public constant SAFETY_MARGIN = 60;
+    uint256 public constant MAX_HOLDERS_PER_CHAIN = 24;
+
+    // Dividend states
+    uint8 public constant NONE = 0;
+    uint8 public constant ARMED = 1; // cron subscribed, snapshot-on-write active
+    uint8 public constant FUNDING = 2; // cut done, fund commands sent, waiting for both Acks
+    uint8 public constant OPEN = 3;
+    uint8 public constant PAYING = 4;
+    uint8 public constant CLOSED = 5;
+    uint8 public constant FAILED = 6;
 
     struct ChainCfg {
         address stock;
         address bridge;
         address control;
+        address payout;
     }
 
     struct Xfer {
         uint256 srcChainId;
         uint256 dstChainId;
+        address from;
         address recipient;
         uint256 amountRaw;
         uint256 burnTime;
+        uint256 mintTime;
         bool burnSeen;
         bool mintSeen;
         bool requested;
     }
 
-    uint256 public immutable chainA; // Base Sepolia
+    struct Div {
+        uint8 state;
+        uint8 acks;
+        uint256 amountPerShare;
+        uint256 recordTime;
+        uint256 payTime;
+        int256 total;
+        int256 allocated;
+        int256 withheld;
+        int256 residual;
+        uint256 paid;
+    }
+
+    uint256 public immutable chainA; // Base Sepolia (issuer chain)
     uint256 public immutable chainB; // Unichain Sepolia
+    address public immutable issuer;
     uint256 public immutable delay;
     mapping(uint256 => ChainCfg) public cfg;
 
+    // ---- supply mirror
     mapping(uint256 => int256) public supply;
     int256 public inTransit;
     int256 public totalIssued;
 
+    // ---- holder mirror
+    mapping(uint256 => mapping(address => int256)) public bal;
+    mapping(uint256 => address[]) internal _holders;
+    mapping(uint256 => mapping(address => bool)) public isHolder;
+
+    // ---- bridge
     mapping(bytes32 => Xfer) public xfers;
     bytes32[] public queue;
     uint256 public cursor;
+    bytes32[] internal _unminted;
+    mapping(bytes32 => uint256) internal _unmintedIdx; // 1-based
     bool public cronOn;
 
+    // ---- dividends
+    mapping(uint256 => Div) public divs;
+    uint256 public armedId; // at most one dividend is Armed at a time
+    mapping(uint256 => mapping(uint256 => mapping(address => bool))) public snapTaken;
+    mapping(uint256 => mapping(uint256 => mapping(address => int256))) public snapBal;
+    mapping(uint256 => mapping(uint256 => bool)) public supplySnapTaken;
+    mapping(uint256 => mapping(uint256 => int256)) public supplySnap;
+    mapping(uint256 => bool) public totalSnapTaken;
+    mapping(uint256 => int256) public totalSnap;
+    mapping(uint256 => bytes32[]) internal _credits; // transfers burned <= rt, minted > rt
+    mapping(bytes32 => uint256) public cmdAction;
+
+    // ---- commands / dedupe
     mapping(bytes32 => bool) public seenLog;
     mapping(bytes32 => bool) public acked;
 
     event Invariant(
         uint256 indexed actionId, int256 supplyBase, int256 supplyUni, int256 inTransit, int256 total, bool holds
     );
+    event DividendBalance(uint256 indexed actionId, int256 total, int256 allocated, int256 withheld, int256 residual);
+    event DividendState(uint256 indexed actionId, uint8 state);
+    event DividendRejected(uint256 indexed actionId, uint256 reason);
+    event ChainSnapshot(uint256 indexed actionId, uint256 indexed chainId, uint256 supplyRaw, uint256 entries, uint256 amount);
+    event LateEvent(uint256 indexed actionId, uint256 indexed chainId, uint256 eventTime);
     event TransferQueued(bytes32 indexed transferId, uint256 dueTime);
     event MintRequested(bytes32 indexed transferId, bytes32 indexed commandId, uint256 dstChainId);
+    event FundRequested(uint256 indexed actionId, bytes32 indexed commandId, uint256 chainId);
     event CommandAcked(bytes32 indexed commandId, uint256 indexed chainId);
     event CronSet(bool on);
 
     error UnknownLog();
 
-    constructor(uint256 chainA_, ChainCfg memory a, uint256 chainB_, ChainCfg memory b, uint256 delay_) payable {
+    constructor(uint256 chainA_, ChainCfg memory a, uint256 chainB_, ChainCfg memory b, address issuer_, uint256 delay_)
+        payable
+    {
         chainA = chainA_;
         chainB = chainB_;
+        issuer = issuer_;
         delay = delay_;
         cfg[chainA_] = a;
         cfg[chainB_] = b;
         _subscribeChain(chainA_, a);
         _subscribeChain(chainB_, b);
+        SYSTEM.subscribe(chainA_, issuer_, T_DIV, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
     }
 
     function _subscribeChain(uint256 chainId, ChainCfg memory c) internal {
         SYSTEM.subscribe(chainId, c.stock, T_ISSUED, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        SYSTEM.subscribe(chainId, c.stock, T_RAW, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(chainId, c.bridge, T_BURN, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(chainId, c.bridge, T_MINT, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(chainId, c.control, T_ACK, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        SYSTEM.subscribe(chainId, c.payout, T_PAID, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
     }
 
-    // ------------------------------------------------------------------ react
+    // ================================================================== react
 
     function react(LogRecord calldata log) external onlySystem {
         if (log.contractAddress == CRON_EMITTER && log.topic0 == CRON10) {
             _onCron();
             return;
         }
+        if (log.chainId == chainA && log.contractAddress == issuer && log.topic0 == T_DIV) {
+            _onDeclared(log);
+            return;
+        }
         ChainCfg memory c = cfg[log.chainId];
         if (c.stock == address(0)) revert UnknownLog();
 
-        if (log.contractAddress == c.stock && log.topic0 == T_ISSUED) _onIssued(log);
+        if (log.contractAddress == c.stock && log.topic0 == T_RAW) _onRaw(log);
+        else if (log.contractAddress == c.stock && log.topic0 == T_ISSUED) _onIssued(log);
         else if (log.contractAddress == c.bridge && log.topic0 == T_BURN) _onBurn(log);
         else if (log.contractAddress == c.bridge && log.topic0 == T_MINT) _onMint(log);
         else if (log.contractAddress == c.control && log.topic0 == T_ACK) _onAck(log);
+        else if (log.contractAddress == c.payout && log.topic0 == T_PAID) _onPaid(log);
         else revert UnknownLog();
     }
 
-    function _onIssued(LogRecord calldata log) internal {
+    // ---------------------------------------------------------------- stock / bridge
+
+    function _firstSeen(LogRecord calldata log) internal returns (bool) {
         bytes32 key = keccak256(abi.encode(log.chainId, log.txHash, log.logIndex));
-        if (seenLog[key]) return;
+        if (seenLog[key]) return false;
         seenLog[key] = true;
-        int256 amt = _i(abi.decode(log.data, (uint256)));
-        supply[log.chainId] += amt;
-        totalIssued += amt;
+        return true;
+    }
+
+    function _onRaw(LogRecord calldata log) internal {
+        if (!_firstSeen(log)) return;
+        address from = address(uint160(log.topic1));
+        address to = address(uint160(log.topic2));
+        (uint256 amountRaw, uint256 time) = abi.decode(log.data, (uint256, uint256));
+        uint256 c = log.chainId;
+        if (from != address(0)) {
+            _touchHolder(c, from, time);
+            bal[c][from] -= _i(amountRaw);
+        }
+        if (to != address(0)) {
+            _touchHolder(c, to, time);
+            if (!isHolder[c][to]) {
+                isHolder[c][to] = true;
+                _holders[c].push(to);
+            }
+            bal[c][to] += _i(amountRaw);
+        }
+    }
+
+    function _onIssued(LogRecord calldata log) internal {
+        if (!_firstSeen(log)) return;
+        (uint256 amountRaw, uint256 time) = abi.decode(log.data, (uint256, uint256));
+        _touchSupply(log.chainId, time);
+        _touchTotal(time);
+        supply[log.chainId] += _i(amountRaw);
+        totalIssued += _i(amountRaw);
         _emitInvariant();
     }
 
@@ -118,18 +224,22 @@ contract KarryrRegister is AbstractReactive {
         (uint256 amountRaw, uint256 src, uint256 dst, uint256 burnTime) =
             abi.decode(log.data, (uint256, uint256, uint256, uint256));
         if (src != log.chainId || cfg[dst].stock == address(0) || dst == src) revert UnknownLog();
+        _touchSupply(src, burnTime);
         x.burnSeen = true;
         x.srcChainId = src;
         x.dstChainId = dst;
+        x.from = address(uint160(log.topic2));
         x.recipient = address(uint160(log.topic3));
         x.amountRaw = amountRaw;
         x.burnTime = burnTime;
         supply[src] -= _i(amountRaw);
         inTransit += _i(amountRaw);
         if (!x.mintSeen) {
+            _unminted.push(id);
+            _unmintedIdx[id] = _unminted.length;
             queue.push(id);
             emit TransferQueued(id, burnTime + delay);
-            _setCron(true);
+            _syncCron();
         }
         _emitInvariant();
     }
@@ -138,11 +248,251 @@ contract KarryrRegister is AbstractReactive {
         bytes32 id = bytes32(log.topic1);
         Xfer storage x = xfers[id];
         if (x.mintSeen) return;
-        (uint256 amountRaw,) = abi.decode(log.data, (uint256, uint256));
+        (uint256 amountRaw, uint256 mintTime) = abi.decode(log.data, (uint256, uint256));
+        _touchSupply(log.chainId, mintTime);
         x.mintSeen = true;
+        x.mintTime = mintTime;
         supply[log.chainId] += _i(amountRaw);
         inTransit -= _i(amountRaw);
+        _removeUnminted(id);
+        uint256 aid = armedId;
+        if (aid != 0 && x.burnSeen) {
+            uint256 rt = divs[aid].recordTime;
+            if (x.burnTime <= rt && mintTime > rt) _credits[aid].push(id);
+        }
         _emitInvariant();
+    }
+
+    function _removeUnminted(bytes32 id) internal {
+        uint256 idx = _unmintedIdx[id];
+        if (idx == 0) return;
+        bytes32 last = _unminted[_unminted.length - 1];
+        _unminted[idx - 1] = last;
+        _unmintedIdx[last] = idx;
+        _unminted.pop();
+        delete _unmintedIdx[id];
+    }
+
+    // ---------------------------------------------------------------- snapshot-on-write
+
+    function _touchHolder(uint256 c, address h, uint256 t) internal {
+        uint256 aid = armedId;
+        if (aid == 0) return _checkLate(c, t);
+        if (t <= divs[aid].recordTime || snapTaken[aid][c][h]) return;
+        snapTaken[aid][c][h] = true;
+        snapBal[aid][c][h] = bal[c][h];
+    }
+
+    function _touchSupply(uint256 c, uint256 t) internal {
+        uint256 aid = armedId;
+        if (aid == 0) return _checkLate(c, t);
+        if (t <= divs[aid].recordTime || supplySnapTaken[aid][c]) return;
+        supplySnapTaken[aid][c] = true;
+        supplySnap[aid][c] = supply[c];
+    }
+
+    function _touchTotal(uint256 t) internal {
+        uint256 aid = armedId;
+        if (aid == 0 || t <= divs[aid].recordTime || totalSnapTaken[aid]) return;
+        totalSnapTaken[aid] = true;
+        totalSnap[aid] = totalIssued;
+    }
+
+    /// @dev An event dated at/before the latest cut's record time that arrives after the cut was missed by it.
+    uint256 public lastCutId;
+
+    function _checkLate(uint256 c, uint256 t) internal {
+        uint256 id = lastCutId;
+        if (id != 0 && t <= divs[id].recordTime) emit LateEvent(id, c, t);
+    }
+
+    function holderAt(uint256 aid, uint256 c, address h) public view returns (int256) {
+        return snapTaken[aid][c][h] ? snapBal[aid][c][h] : bal[c][h];
+    }
+
+    function supplyAt(uint256 aid, uint256 c) public view returns (int256) {
+        return supplySnapTaken[aid][c] ? supplySnap[aid][c] : supply[c];
+    }
+
+    function totalAt(uint256 aid) public view returns (int256) {
+        return totalSnapTaken[aid] ? totalSnap[aid] : totalIssued;
+    }
+
+    // ---------------------------------------------------------------- dividends
+
+    function _onDeclared(LogRecord calldata log) internal {
+        uint256 id = log.topic1;
+        if (divs[id].state != NONE) return;
+        (uint256 aps, uint256 rt, uint256 pt) = abi.decode(log.data, (uint256, uint256, uint256));
+        if (armedId != 0) {
+            emit DividendRejected(id, 1); // another dividend is still before its cut
+            return;
+        }
+        if (block.timestamp > rt) {
+            emit DividendRejected(id, 2); // record time already passed on Lasna: snapshot would be incomplete
+            return;
+        }
+        Div storage d = divs[id];
+        d.amountPerShare = aps;
+        d.recordTime = rt;
+        d.payTime = pt;
+        d.state = ARMED;
+        armedId = id;
+        emit DividendState(id, ARMED);
+        _syncCron();
+    }
+
+    struct Cut {
+        int256 sA;
+        int256 sB;
+        int256 inT;
+        int256 total;
+        int256 sumA;
+        int256 sumB;
+        bool ok;
+    }
+
+    function _cut(uint256 id) internal {
+        Div storage d = divs[id];
+        armedId = 0;
+        lastCutId = id;
+        Cut memory k;
+        k.sA = supplyAt(id, chainA);
+        k.sB = supplyAt(id, chainB);
+        k.total = totalAt(id);
+        k.ok = _holders[chainA].length <= MAX_HOLDERS_PER_CHAIN && _holders[chainB].length <= MAX_HOLDERS_PER_CHAIN;
+        if (k.ok) {
+            (k.sumA, k.ok) = _sumHolders(id, chainA);
+            bool okB;
+            (k.sumB, okB) = _sumHolders(id, chainB);
+            k.ok = k.ok && okB;
+        }
+        bytes32[] memory credits = _creditList(id, d.recordTime);
+        for (uint256 i; i < credits.length; i++) {
+            k.inT += _i(xfers[credits[i]].amountRaw);
+        }
+        k.ok = k.ok && k.sA >= 0 && k.sB >= 0 && k.sumA == k.sA && k.sumB == k.sB && k.sA + k.sB + k.inT == k.total;
+        emit Invariant(id, k.sA, k.sB, k.inT, k.total, k.ok);
+        if (!k.ok) return _fail(id);
+
+        Fund memory fA = _fundData(id, chainA, credits);
+        Fund memory fB = _fundData(id, chainB, credits);
+        int256 allocated = _i(fA.amount + fB.amount);
+        int256 total = _i(uint256(k.total) * d.amountPerShare / 1e18);
+        int256 residual = total - allocated;
+        d.total = total;
+        d.allocated = allocated;
+        d.residual = residual;
+        emit DividendBalance(id, total, allocated, 0, residual);
+        // Rounding is per entry, floor: residual must be in [0, entries].
+        uint256 entries = fA.holders.length + fA.creditTo.length + fB.holders.length + fB.creditTo.length;
+        if (residual < 0 || residual > _i(entries)) return _fail(id);
+
+        emit ChainSnapshot(id, chainA, fA.supplyRaw, fA.holders.length + fA.creditTo.length, fA.amount);
+        emit ChainSnapshot(id, chainB, fB.supplyRaw, fB.holders.length + fB.creditTo.length, fB.amount);
+        _requestFund(id, chainA, fA);
+        _requestFund(id, chainB, fB);
+        d.state = FUNDING;
+        emit DividendState(id, FUNDING);
+    }
+
+    function _fail(uint256 id) internal {
+        divs[id].state = FAILED;
+        emit DividendState(id, FAILED);
+    }
+
+    function _sumHolders(uint256 id, uint256 c) internal view returns (int256 s, bool ok) {
+        ok = true;
+        address[] storage hs = _holders[c];
+        for (uint256 i; i < hs.length; i++) {
+            int256 v = holderAt(id, c, hs[i]);
+            if (v < 0) ok = false;
+            s += v;
+        }
+    }
+
+    /// Transfers in flight at the record time: burned <= rt and (not minted, or minted > rt).
+    function _creditList(uint256 id, uint256 rt) internal view returns (bytes32[] memory out) {
+        bytes32[] storage post = _credits[id];
+        uint256 n = post.length;
+        for (uint256 i; i < _unminted.length; i++) {
+            if (xfers[_unminted[i]].burnTime <= rt) n++;
+        }
+        out = new bytes32[](n);
+        uint256 k;
+        for (uint256 i; i < post.length; i++) {
+            out[k++] = post[i];
+        }
+        for (uint256 i; i < _unminted.length; i++) {
+            if (xfers[_unminted[i]].burnTime <= rt) out[k++] = _unminted[i];
+        }
+    }
+
+    /// Mirrors KarryrPayout.FundData; amount/supplyRaw are Register-side totals for the DividendBalance proof.
+    struct Fund {
+        address[] holders;
+        uint256[] holderRaw;
+        bytes32[] creditIds;
+        address[] creditTo;
+        uint256[] creditRaw;
+        uint256 amount;
+        uint256 supplyRaw;
+    }
+
+    function _fundData(uint256 id, uint256 c, bytes32[] memory credits) internal view returns (Fund memory f) {
+        uint256 aps = divs[id].amountPerShare;
+        address[] storage hs = _holders[c];
+        uint256 n;
+        for (uint256 i; i < hs.length; i++) {
+            if (holderAt(id, c, hs[i]) > 0) n++;
+        }
+        f.holders = new address[](n);
+        f.holderRaw = new uint256[](n);
+        uint256 k;
+        for (uint256 i; i < hs.length; i++) {
+            int256 v = holderAt(id, c, hs[i]);
+            if (v <= 0) continue;
+            f.holders[k] = hs[i];
+            f.holderRaw[k++] = uint256(v);
+            f.amount += uint256(v) * aps / 1e18;
+            f.supplyRaw += uint256(v);
+        }
+        n = 0;
+        for (uint256 i; i < credits.length; i++) {
+            if (xfers[credits[i]].dstChainId == c) n++;
+        }
+        f.creditIds = new bytes32[](n);
+        f.creditTo = new address[](n);
+        f.creditRaw = new uint256[](n);
+        k = 0;
+        for (uint256 i; i < credits.length; i++) {
+            Xfer storage x = xfers[credits[i]];
+            if (x.dstChainId != c) continue;
+            f.creditIds[k] = credits[i];
+            f.creditTo[k] = x.recipient;
+            f.creditRaw[k++] = x.amountRaw;
+            f.amount += x.amountRaw * aps / 1e18;
+            f.supplyRaw += x.amountRaw;
+        }
+    }
+
+    function _requestFund(uint256 id, uint256 c, Fund memory f) internal {
+        bytes32 cmd = fundCommandId(id, c);
+        cmdAction[cmd] = id;
+        Div storage d = divs[id];
+        // Encoding matches KarryrPayout.FundData field order.
+        bytes memory fundData = abi.encode(
+            id, uint64(id), d.recordTime, d.payTime, d.amountPerShare, f.holders, f.holderRaw, f.creditIds, f.creditTo, f.creditRaw
+        );
+        SYSTEM.requestCallbackV_1_0(
+            ISystemContract.CallbackConfiguration_V_1_0({
+                chainId: c,
+                recipient: cfg[c].control,
+                gasLimit: FUND_GAS,
+                payload: abi.encodeWithSignature("dividendFund(address,bytes32,bytes)", address(0), cmd, fundData)
+            })
+        );
+        emit FundRequested(id, cmd, c);
     }
 
     function _onAck(LogRecord calldata log) internal {
@@ -150,7 +500,37 @@ contract KarryrRegister is AbstractReactive {
         if (acked[commandId]) return;
         acked[commandId] = true;
         emit CommandAcked(commandId, log.topic2);
+        uint256 id = cmdAction[commandId];
+        if (id == 0) return;
+        Div storage d = divs[id];
+        if (d.state != FUNDING) return;
+        if (++d.acks == 2) {
+            d.state = OPEN;
+            emit DividendState(id, OPEN);
+            if (d.allocated == 0) {
+                d.state = CLOSED;
+                emit DividendState(id, CLOSED);
+            }
+        }
     }
+
+    function _onPaid(LogRecord calldata log) internal {
+        if (!_firstSeen(log)) return;
+        uint256 id = log.topic1;
+        (uint256 amount,) = abi.decode(log.data, (uint256, uint256));
+        Div storage d = divs[id];
+        d.paid += amount;
+        if (d.state == OPEN) {
+            d.state = PAYING;
+            emit DividendState(id, PAYING);
+        }
+        if (_i(d.paid) == d.allocated && (d.state == PAYING)) {
+            d.state = CLOSED;
+            emit DividendState(id, CLOSED);
+        }
+    }
+
+    // ---------------------------------------------------------------- cron
 
     function _onCron() internal {
         uint256 n = queue.length;
@@ -186,13 +566,29 @@ contract KarryrRegister is AbstractReactive {
             i++;
         }
         cursor = i;
-        if (i == n) _setCron(false);
+
+        uint256 aid = armedId;
+        if (aid != 0 && block.timestamp >= divs[aid].recordTime + SAFETY_MARGIN) _cut(aid);
+        _syncCron();
     }
 
-    // ------------------------------------------------------------------ helpers
+    function _syncCron() internal {
+        bool need = cursor < queue.length || armedId != 0;
+        if (need == cronOn) return;
+        cronOn = need;
+        if (need) SYSTEM.subscribe(block.chainid, CRON_EMITTER, CRON10, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        else SYSTEM.unsubscribe(block.chainid, CRON_EMITTER, CRON10, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        emit CronSet(need);
+    }
+
+    // ---------------------------------------------------------------- views / helpers
 
     function mintCommandId(bytes32 transferId) public pure returns (bytes32) {
         return keccak256(abi.encode("MINT", transferId));
+    }
+
+    function fundCommandId(uint256 actionId, uint256 chainId) public pure returns (bytes32) {
+        return keccak256(abi.encode("FUND", actionId, chainId));
     }
 
     /// @notice Conservation alone cannot catch a missed Issued event (it cancels out), so every term must also be >= 0.
@@ -202,20 +598,26 @@ contract KarryrRegister is AbstractReactive {
         return sA >= 0 && sB >= 0 && inTransit >= 0 && sA + sB + inTransit == totalIssued;
     }
 
+    function holders(uint256 c) external view returns (address[] memory) {
+        return _holders[c];
+    }
+
     function queueLength() external view returns (uint256) {
         return queue.length;
+    }
+
+    function unmintedCount() external view returns (uint256) {
+        return _unminted.length;
     }
 
     function _emitInvariant() internal {
         emit Invariant(0, supply[chainA], supply[chainB], inTransit, totalIssued, invariantHolds());
     }
 
-    function _setCron(bool on) internal {
-        if (on == cronOn) return;
-        cronOn = on;
-        if (on) SYSTEM.subscribe(block.chainid, CRON_EMITTER, CRON10, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
-        else SYSTEM.unsubscribe(block.chainid, CRON_EMITTER, CRON10, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
-        emit CronSet(on);
+    function _sum(uint256[] memory a) internal pure returns (uint256 s) {
+        for (uint256 i; i < a.length; i++) {
+            s += a[i];
+        }
     }
 
     function _i(uint256 v) internal pure returns (int256) {

@@ -18,12 +18,22 @@ contract KarryrStock {
 
     uint256 public rawTotalSupply;
     mapping(address => uint256) public rawBalanceOf;
+
+    /// @dev Timestamped checkpoints so destination contracts can re-verify record-date balances on this chain.
+    struct Ckpt {
+        uint64 time;
+        uint192 raw;
+    }
+
+    mapping(address => Ckpt[]) internal _balCk;
+    Ckpt[] internal _supplyCk;
     mapping(address => mapping(address => uint256)) public allowance;
 
     event Transfer(address indexed from, address indexed to, uint256 value);
-    event RawTransfer(address indexed from, address indexed to, uint256 amountRaw);
+    /// @dev `time` = origin block timestamp; the Register uses it to place the move before/after a record time.
+    event RawTransfer(address indexed from, address indexed to, uint256 amountRaw, uint256 time);
     event Approval(address indexed owner, address indexed spender, uint256 value);
-    event Issued(address indexed to, uint256 amountRaw);
+    event Issued(address indexed to, uint256 amountRaw, uint256 time);
     event MultiplierSet(uint64 indexed epoch, uint256 multiplier);
     event Paused(uint64 indexed epoch);
     event Resumed(uint64 indexed epoch);
@@ -76,6 +86,32 @@ contract KarryrStock {
         return toDisplay(rawBalanceOf[a]);
     }
 
+    /// @notice Raw balance at the end of timestamp `t` (includes every move with block.timestamp <= t).
+    function rawBalanceAt(address a, uint256 t) external view returns (uint256) {
+        return _at(_balCk[a], t);
+    }
+
+    function rawTotalSupplyAt(uint256 t) external view returns (uint256) {
+        return _at(_supplyCk, t);
+    }
+
+    function _at(Ckpt[] storage ck, uint256 t) internal view returns (uint256) {
+        uint256 lo;
+        uint256 hi = ck.length;
+        while (lo < hi) {
+            uint256 mid = (lo + hi) / 2;
+            if (ck[mid].time <= t) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo == 0 ? 0 : ck[lo - 1].raw;
+    }
+
+    function _write(Ckpt[] storage ck, uint256 v) internal {
+        uint256 n = ck.length;
+        if (n > 0 && ck[n - 1].time == block.timestamp) ck[n - 1].raw = uint192(v);
+        else ck.push(Ckpt(uint64(block.timestamp), uint192(v)));
+    }
+
     function toDisplay(uint256 raw) public view returns (uint256) {
         return raw * multiplier / 1e18;
     }
@@ -112,14 +148,16 @@ contract KarryrStock {
     // ---- supply ----
     function issue(address to, uint256 amountRaw) external onlyOwner whenNotPaused {
         _mint(to, amountRaw);
-        emit Issued(to, amountRaw);
+        emit Issued(to, amountRaw, block.timestamp);
     }
 
     function burnRaw(address from, uint256 amountRaw) external onlyBridge whenNotPaused {
         rawBalanceOf[from] -= amountRaw;
         rawTotalSupply -= amountRaw;
+        _write(_balCk[from], rawBalanceOf[from]);
+        _write(_supplyCk, rawTotalSupply);
         emit Transfer(from, address(0), toDisplay(amountRaw));
-        emit RawTransfer(from, address(0), amountRaw);
+        emit RawTransfer(from, address(0), amountRaw, block.timestamp);
     }
 
     /// @dev Not blocked by pause: in-flight bridge deliveries must always complete.
@@ -144,14 +182,18 @@ contract KarryrStock {
     function _mint(address to, uint256 amountRaw) internal {
         rawBalanceOf[to] += amountRaw;
         rawTotalSupply += amountRaw;
+        _write(_balCk[to], rawBalanceOf[to]);
+        _write(_supplyCk, rawTotalSupply);
         emit Transfer(address(0), to, toDisplay(amountRaw));
-        emit RawTransfer(address(0), to, amountRaw);
+        emit RawTransfer(address(0), to, amountRaw, block.timestamp);
     }
 
     function _move(address from, address to, uint256 amountRaw) internal whenNotPaused {
         rawBalanceOf[from] -= amountRaw;
         rawBalanceOf[to] += amountRaw;
+        _write(_balCk[from], rawBalanceOf[from]);
+        _write(_balCk[to], rawBalanceOf[to]);
         emit Transfer(from, to, toDisplay(amountRaw));
-        emit RawTransfer(from, to, amountRaw);
+        emit RawTransfer(from, to, amountRaw, block.timestamp);
     }
 }

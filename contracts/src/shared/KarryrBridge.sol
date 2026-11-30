@@ -11,7 +11,14 @@ contract KarryrBridge {
     uint256 public immutable peerChainId;
 
     uint256 public nonce;
-    mapping(bytes32 => bool) public minted;
+    struct MintRec {
+        address recipient;
+        uint128 amountRaw;
+        uint64 time;
+    }
+
+    /// @notice Delivered mints, readable by KarryrPayout to re-verify in-transit credits on this chain.
+    mapping(bytes32 => MintRec) public mints;
 
     event BridgeBurn(
         bytes32 indexed transferId,
@@ -44,11 +51,15 @@ contract KarryrBridge {
         emit BridgeBurn(transferId, msg.sender, recipient, amountRaw, block.chainid, dstChainId, block.timestamp);
     }
 
+    function minted(bytes32 transferId) external view returns (bool) {
+        return mints[transferId].time != 0;
+    }
+
     /// @notice Idempotent per transferId: a repeated delivery is a no-op.
     function mint(address, bytes32 transferId, address recipient, uint256 amountRaw) external {
         if (msg.sender != control) revert NotControl();
-        if (minted[transferId]) return;
-        minted[transferId] = true;
+        if (mints[transferId].time != 0) return;
+        mints[transferId] = MintRec(recipient, uint128(amountRaw), uint64(block.timestamp));
         stock.mintRaw(recipient, amountRaw);
         emit BridgeMint(transferId, recipient, amountRaw, block.timestamp);
     }
