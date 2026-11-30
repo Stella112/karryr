@@ -28,7 +28,9 @@ contract KarryrRegister is AbstractReactive {
     uint256 internal constant T_DIV = uint256(keccak256("DividendDeclared(uint256,uint256,uint256,uint256)"));
     uint256 internal constant T_PAID = uint256(keccak256("Paid(uint256,address,uint256,uint256)"));
 
-    uint64 public constant MINT_GAS = 300_000;
+    /// @dev Live finding 2026-11-30: with a 300k limit the Unichain proxy forwarded ~119k to Control and the mint ran
+    ///      out of gas (tx 0xbc14649f...f8e2). The proxy keeps ~181k of the limit for itself; mint path needs ~130k.
+    uint64 public constant MINT_GAS = 600_000;
     uint64 public constant FUND_GAS = 2_000_000;
     uint256 public constant MAX_PER_TICK = 6;
     uint256 public constant SAFETY_MARGIN = 60;

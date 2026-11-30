@@ -48,6 +48,8 @@ abstract contract Harness is Test {
     Side b; // Unichain
     mapping(address => uint256) chainOf;
     uint256 cbDone;
+    /// Measured live on Unichain Sepolia: a 300k-limit callback tx forwarded ~119k to the recipient.
+    uint256 constant PROXY_OVERHEAD = 181_000;
     uint256 cronBlock;
 
     function setUp() public {
@@ -166,7 +168,7 @@ abstract contract Harness is Test {
             assembly { mstore(add(p, 36), sload(reg.slot)) } // inject rvm id over the address(0) placeholder
             vm.chainId(c.chainId);
             vm.prank(proxy);
-            (bool ok,) = c.recipient.call{gas: c.gasLimit}(p);
+            (bool ok,) = c.recipient.call{gas: c.gasLimit - PROXY_OVERHEAD}(p);
             assertTrue(ok, "callback failed");
         }
         logs = vm.getRecordedLogs();

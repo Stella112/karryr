@@ -1,0 +1,38 @@
+{
+ "deployer": "0xd76fd4ED9A8FF2CC31CaFd5B6fBeB280925Bb235",
+ "delaySeconds": 30,
+ "reservePerChain": "1000000000000",
+ "lasna": {
+  "register": "0x9b9FDaAF94733C2B6Ef36d7a8047197b9448Cf2c",
+  "deployTx": "0x186104b49432481410c22039dcdecf0ff295955b2641b7a355d8c76810125689",
+  "depositTx": "0x7db44842936ba11ebfa3fd73af13f9b75f5c8f0a8c18844ebba1b7477dc6627a"
+ },
+ "issuer": {
+  "address": "0xAc510663653e1eF79b724bE295eA19914Acb9d39"
+ },
+ "baseSepolia": {
+  "control": "0x2ec59794b9a577ee8d561fe1b392A0a4A6b9216b",
+  "stock": "0x7631cf8c3114fe350b9E3A37A6f5c0c6DC7cB99e",
+  "bridge": "0x37DeA27621f845f4e88807466CB66ad0B881B1bF",
+  "kusd": "0xBFBebdbA9dB34936F177B4e3Da6CE9848E43AFCC",
+  "payout": "0x647b648e5c05fD4cA1E5BA3BD27248B553d6f462",
+  "note": "deployed by contracts/script/deploy-phase2.sh at deployer nonces 20-28; tx hashes on the explorer under the deployer address"
+ },
+ "unichainSepolia": {
+  "control": "0x31Aa2103BCB1AD5d90236b7a287A8107184f381B",
+  "stock": "0xff5C507350BC0c4996D4c57219BCEBdc4aeB22C1",
+  "bridge": "0x6D92071a415BCA42433b771D495724880e899815",
+  "kusd": "0xbd9c9f339c6530Cee9570C8332B0B18015333d0E",
+  "payout": "0xd814908BDeB9328ABfE65Fedf32fE8Ea47F31417",
+  "txs": {
+   "control": "0xb00892854bd972ec00996d26608514eb6c2f590fc70e594b8a1474f207e7d991",
+   "stock": "0xa5847578a940b4d3473078fb53a74c694f0b87d3807ea05ce17f051b68f02e44",
+   "kusd": "0x7043537f7875378dfb2b9a2ce36c4e1318a77ee12690f47b86c7d6f17d417144",
+   "bridge": "0x4ab12acc8eba45f7bd72456441d75760af478a98f3831bf41fdca6b118daa0a3",
+   "payout": "0x9944c50a379c9b33a653dcfeac48ff2474204d8818125ad8680ed47e4b078f4b",
+   "setBridge": "0x12fd93b61af780e5719df37316975982febcdc2e1dd5d96402d7b640bc941ac6",
+   "setTargets": "0x56ea1b0ca028f1b83a362e0ba25ff80be726410174410c88d03a36f969be3e79",
+   "reserveMint": "0xa2d4212fa48fc4db9cc3f321f437002e518914c147b4e147f0e2b8399dd71f77"
+  }
+ }
+}
