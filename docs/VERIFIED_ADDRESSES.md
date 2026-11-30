@@ -52,3 +52,16 @@ Emitter `0x0000000000000000000000000000000000fffFfF` (LEGACY_SYSTEM_ADDR), 22151
 | ProbeReactive | Lasna | 0x022317C3B228e694AdFfFDf57fDBD29E6f4Ac0B2 | 0xb00f0c0f8f44762c5884a811c529fe4c2f55e7ea0103e1a25bc15d319bfd53d7 |
 - `SYSTEM.depositTo` confirmed working: tx 0x01e45074665872d7abd96525bc2747946f793a89215a35061d522ccb2c889021 (2 lREACT; contract debt 0 after).
 - Deployer: 0xd76fd4ED9A8FF2CC31CaFd5B6fBeB280925Bb235 (testnet only).
+
+### Phase 1 (2026-11-30) — full record in `evidence/deploy-phase1.json`
+| Contract | Chain | Address |
+|---|---|---|
+| KarryrRegister | Lasna | 0xa1B9129569908BbD7a2894161b087153Fc3f8902 |
+| KarryrControl | Base Sepolia | 0xd814908BDeB9328ABfE65Fedf32fE8Ea47F31417 |
+| KarryrStock (kAAPL) | Base Sepolia | 0xCE9fCCF3FADB08b0d5D83Cf3AF7c6a71DC52CC78 |
+| KarryrBridge | Base Sepolia | 0x683148597bD201cA6EFCCa5718D202a6ab248d94 |
+| KarryrControl | Unichain Sepolia | 0x9b9FDaAF94733C2B6Ef36d7a8047197b9448Cf2c |
+| KarryrStock (kAAPL) | Unichain Sepolia | 0x7b54913A39F5A98654e2d9C38D63cfD426f5129b |
+| KarryrBridge | Unichain Sepolia | 0x78BE12bFa211bC017FaC12d74642C64Fd01E5A8A |
+Both Controls' `_CALLBACK_SENDER` read back = Register ✅. Register funded via depositTo (tx 0xda2578109b296ca89dea2832648991ed3be67dbfad2b63290cb2a000a02a79b2), debt 0.
+Unused: two orphaned KarryrControl deploys on each of Base/Unichain from failed script runs (deployer nonces 7–8 Base, 1–2 Unichain); not referenced anywhere.

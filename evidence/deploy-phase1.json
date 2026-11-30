@@ -1,0 +1,33 @@
+{
+ "deployer": "0xd76fd4ED9A8FF2CC31CaFd5B6fBeB280925Bb235",
+ "delaySeconds": 30,
+ "lasna": {
+  "register": "0xa1B9129569908BbD7a2894161b087153Fc3f8902",
+  "deployTx": "0xcbf9daad41fb47c59f24c7e36d289f71587810b16db40aa48c324099a05aca49",
+  "depositTx": "0xda2578109b296ca89dea2832648991ed3be67dbfad2b63290cb2a000a02a79b2"
+ },
+ "baseSepolia": {
+  "control": "0xd814908BDeB9328ABfE65Fedf32fE8Ea47F31417",
+  "stock": "0xCE9fCCF3FADB08b0d5D83Cf3AF7c6a71DC52CC78",
+  "bridge": "0x683148597bD201cA6EFCCa5718D202a6ab248d94",
+  "txs": {
+   "control": "0x3c19645897688c14fc108c1a3766546be530922d9b91d51a9df11584f673ceea",
+   "stock": "0x56ee5fae2449ca404e8f188c0d8502b788ba648702a86e3d71ee29e6ca859d25",
+   "bridge": "0x6dd356b38bb2e8b726e4020ed92a1a7f150eb74ca9d5c36adb149fc889768a0a",
+   "setBridge": "0xb804e6b5c8741111decb07f68a32275588657d8d007b2f41de9c83fc4e5e86d0",
+   "setTargets": "0x2b4595c9db61fdff6b846fa16c9bdf7dadaaea1f5beea589dfb989da50d2f0a1"
+  }
+ },
+ "unichainSepolia": {
+  "control": "0x9b9FDaAF94733C2B6Ef36d7a8047197b9448Cf2c",
+  "stock": "0x7b54913A39F5A98654e2d9C38D63cfD426f5129b",
+  "bridge": "0x78BE12bFa211bC017FaC12d74642C64Fd01E5A8A",
+  "txs": {
+   "control": "0xd62b786c4e917cae866cbee1f6e53f637d1a33eaece2c0e5765ef2f170c12eb1",
+   "stock": "0xc55c54b0516f00e8cab37b0bd21a22eefc95488e79d9d734cf260cebacc7751c",
+   "bridge": "0xa17b7d4e2570fbe62b8eefb671e1ae1f057f43947a072f9e7725594f13d2d08e",
+   "setBridge": "0x7e73ea83f09c27ea75a9fdea5c400adc7fe4922635b95c3684724ca96250f39b",
+   "setTargets": "0x594bac2a1a8e504fcf44aba489dc687bafc2a2e547e5b0837f936eb48cd7bccb"
+  }
+ }
+}
