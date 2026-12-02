@@ -76,3 +76,8 @@
 - pay: Base 0x9b302c7c5367030c1e00bfa5c0fa1728ab393d2b399ad0129291153ce906b560 (2 Paid), Unichain 0xb0d09e4619809efd4a8043ddf6b2a55af5951fb9bd6fe70790a5f089ef658b4e (1 Paid); second pushes 0xd98b3219…31f9a / 0x14b1aacd…24d5 emitted 0 Paid
 - Register states 1→2→3→4→5 (CLOSED); after: cronOn=false, debt 0, live invariant holds, mirror supply = chain supply (700 / 300).
 **Funds:** Unichain deployer 0.0017 ETH (low), Lasna deployer 1.68 lREACT, Base 0.095 ETH.
+
+## 2026-12-02 — Funding top-up
+- Maris funded Ethereum Sepolia (0.1) and Unichain Sepolia (deployer now 0.0117 ETH).
+- Faucet request 0.08 Sepolia ETH → 8 lREACT: tx 0xe8874262cd6e7c40cbfda6b93b6ecfa79b99af7d76b1cb6e78c115064761249d. Lasna deployer now 9.68 lREACT.
+- Base Sepolia faucet 0x2afaFD298b23b62760711756088F75B7409f5967 has code (1534 bytes) but different bytecode from the Sepolia faucet; not used.
