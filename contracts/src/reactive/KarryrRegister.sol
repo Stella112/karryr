@@ -27,6 +27,8 @@ contract KarryrRegister is AbstractReactive {
     uint256 internal constant T_ACK = uint256(keccak256("Ack(bytes32,uint256)"));
     uint256 internal constant T_DIV = uint256(keccak256("DividendDeclared(uint256,uint256,uint256,uint256)"));
     uint256 internal constant T_PAID = uint256(keccak256("Paid(uint256,address,uint256,uint256)"));
+    uint256 internal constant T_DEPOSITED = uint256(keccak256("Deposited(address,uint256,uint256)"));
+    uint256 internal constant T_WITHDRAWN = uint256(keccak256("Withdrawn(address,uint256,uint256)"));
 
     /// @dev Live finding 2026-11-30: with a 300k limit the Unichain proxy forwarded ~119k to Control and the mint ran
     ///      out of gas (tx 0xbc14649f...f8e2). The proxy keeps ~181k of the limit for itself; mint path needs ~130k.
@@ -34,7 +36,9 @@ contract KarryrRegister is AbstractReactive {
     uint64 public constant FUND_GAS = 2_000_000;
     uint256 public constant MAX_PER_TICK = 6;
     uint256 public constant SAFETY_MARGIN = 60;
-    uint256 public constant MAX_HOLDERS_PER_CHAIN = 24;
+    uint256 public constant MAX_HOLDERS_PER_CHAIN = 16;
+    /// @dev Entries per chain incl. custodian depositors. Gas-tested: a full cut stays under the 700k react budget.
+    uint256 public constant MAX_ENTRIES_PER_CHAIN = 20;
 
     // Dividend states
     uint8 public constant NONE = 0;
@@ -50,6 +54,7 @@ contract KarryrRegister is AbstractReactive {
         address bridge;
         address control;
         address payout;
+        address lending; // custodian: its kAAPL is attributed to depositors (KARRYR Rights)
     }
 
     struct Xfer {
@@ -114,6 +119,14 @@ contract KarryrRegister is AbstractReactive {
     mapping(uint256 => bytes32[]) internal _credits; // transfers burned <= rt, minted > rt
     mapping(bytes32 => uint256) public cmdAction;
 
+    // ---- custody (KARRYR Rights)
+    mapping(uint256 => mapping(address => bool)) public isCustodian;
+    mapping(uint256 => mapping(address => mapping(address => int256))) public custody; // chain => custodian => user
+    mapping(uint256 => mapping(address => address[])) internal _depositors;
+    mapping(uint256 => mapping(address => mapping(address => bool))) internal _isDepositor;
+    mapping(uint256 => mapping(uint256 => mapping(address => mapping(address => bool)))) internal _custSnapTaken;
+    mapping(uint256 => mapping(uint256 => mapping(address => mapping(address => int256)))) internal _custSnap;
+
     // ---- commands / dedupe
     mapping(bytes32 => bool) public seenLog;
     mapping(bytes32 => bool) public acked;
@@ -143,6 +156,8 @@ contract KarryrRegister is AbstractReactive {
         delay = delay_;
         cfg[chainA_] = a;
         cfg[chainB_] = b;
+        isCustodian[chainA_][a.lending] = true;
+        isCustodian[chainB_][b.lending] = true;
         _subscribeChain(chainA_, a);
         _subscribeChain(chainB_, b);
         SYSTEM.subscribe(chainA_, issuer_, T_DIV, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
@@ -155,6 +170,8 @@ contract KarryrRegister is AbstractReactive {
         SYSTEM.subscribe(chainId, c.bridge, T_MINT, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(chainId, c.control, T_ACK, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(chainId, c.payout, T_PAID, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        SYSTEM.subscribe(chainId, c.lending, T_DEPOSITED, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        SYSTEM.subscribe(chainId, c.lending, T_WITHDRAWN, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
     }
 
     // ================================================================== react
@@ -177,6 +194,8 @@ contract KarryrRegister is AbstractReactive {
         else if (log.contractAddress == c.bridge && log.topic0 == T_MINT) _onMint(log);
         else if (log.contractAddress == c.control && log.topic0 == T_ACK) _onAck(log);
         else if (log.contractAddress == c.payout && log.topic0 == T_PAID) _onPaid(log);
+        else if (log.contractAddress == c.lending && log.topic0 == T_DEPOSITED) _onCustody(log, true);
+        else if (log.contractAddress == c.lending && log.topic0 == T_WITHDRAWN) _onCustody(log, false);
         else revert UnknownLog();
     }
 
@@ -217,6 +236,34 @@ contract KarryrRegister is AbstractReactive {
         supply[log.chainId] += _i(amountRaw);
         totalIssued += _i(amountRaw);
         _emitInvariant();
+    }
+
+    function _onCustody(LogRecord calldata log, bool deposit) internal {
+        if (!_firstSeen(log)) return;
+        uint256 c = log.chainId;
+        address cust = log.contractAddress;
+        address user = address(uint160(log.topic1));
+        (uint256 amountRaw, uint256 time) = abi.decode(log.data, (uint256, uint256));
+        uint256 aid = armedId;
+        if (aid == 0) {
+            _checkLate(c, time);
+        } else if (time > divs[aid].recordTime && !_custSnapTaken[aid][c][cust][user]) {
+            _custSnapTaken[aid][c][cust][user] = true;
+            _custSnap[aid][c][cust][user] = custody[c][cust][user];
+        }
+        if (!_isDepositor[c][cust][user]) {
+            _isDepositor[c][cust][user] = true;
+            _depositors[c][cust].push(user);
+        }
+        custody[c][cust][user] += deposit ? _i(amountRaw) : -_i(amountRaw);
+    }
+
+    function custodyAt(uint256 aid, uint256 c, address cust, address user) public view returns (int256) {
+        return _custSnapTaken[aid][c][cust][user] ? _custSnap[aid][c][cust][user] : custody[c][cust][user];
+    }
+
+    function depositors(uint256 c, address cust) external view returns (address[] memory) {
+        return _depositors[c][cust];
     }
 
     function _onBurn(LogRecord calldata log) internal {
@@ -379,19 +426,30 @@ contract KarryrRegister is AbstractReactive {
 
         Fund memory fA = _fundData(id, chainA, credits);
         Fund memory fB = _fundData(id, chainB, credits);
+        if (!fA.ok || !fB.ok) {
+            emit Invariant(id, k.sA, k.sB, k.inT, k.total, false); // custody attribution exceeds custodian balance
+            return _fail(id);
+        }
+        _balanceAndFund(id, k.total, fA, fB);
+    }
+
+    function _balanceAndFund(uint256 id, int256 totalRaw, Fund memory fA, Fund memory fB) internal {
+        Div storage d = divs[id];
         int256 allocated = _i(fA.amount + fB.amount);
-        int256 total = _i(uint256(k.total) * d.amountPerShare / 1e18);
-        int256 residual = total - allocated;
+        int256 withheld = _i((fA.withheldRaw + fB.withheldRaw) * d.amountPerShare / 1e18);
+        int256 total = _i(uint256(totalRaw) * d.amountPerShare / 1e18);
+        int256 residual = total - allocated - withheld;
         d.total = total;
         d.allocated = allocated;
+        d.withheld = withheld;
         d.residual = residual;
-        emit DividendBalance(id, total, allocated, 0, residual);
-        // Rounding is per entry, floor: residual must be in [0, entries].
-        uint256 entries = fA.holders.length + fA.creditTo.length + fB.holders.length + fB.creditTo.length;
-        if (residual < 0 || residual > _i(entries)) return _fail(id);
+        emit DividendBalance(id, total, allocated, withheld, residual);
+        // Rounding is per entry (floor) plus one per withheld sum: residual must be in [0, entries + 2].
+        uint256 entries = fA.ben.length + fA.creditTo.length + fB.ben.length + fB.creditTo.length;
+        if (residual < 0 || residual > _i(entries + 2)) return _fail(id);
 
-        emit ChainSnapshot(id, chainA, fA.supplyRaw, fA.holders.length + fA.creditTo.length, fA.amount);
-        emit ChainSnapshot(id, chainB, fB.supplyRaw, fB.holders.length + fB.creditTo.length, fB.amount);
+        emit ChainSnapshot(id, chainA, fA.supplyRaw, fA.ben.length + fA.creditTo.length, fA.amount);
+        emit ChainSnapshot(id, chainB, fB.supplyRaw, fB.ben.length + fB.creditTo.length, fB.amount);
         _requestFund(id, chainA, fA);
         _requestFund(id, chainB, fB);
         d.state = FUNDING;
@@ -430,34 +488,82 @@ contract KarryrRegister is AbstractReactive {
         }
     }
 
-    /// Mirrors KarryrPayout.FundData; amount/supplyRaw are Register-side totals for the DividendBalance proof.
+    /// Mirrors KarryrPayout.FundData. Entries are (holder, beneficiary, raw): a direct holder has
+    /// beneficiary == holder; a custodian (lending) is expanded into one entry per depositor, grouped together,
+    /// with beneficiary = depositor. A custodian with no attributed depositor still gets one (custodian, 0, 0)
+    /// marker entry so its balance is accounted for as withheld.
     struct Fund {
-        address[] holders;
-        uint256[] holderRaw;
+        address[] holder;
+        address[] ben;
+        uint256[] raw;
+        uint256 withheldRaw;
         bytes32[] creditIds;
         address[] creditTo;
         uint256[] creditRaw;
         uint256 amount;
         uint256 supplyRaw;
+        bool ok;
+    }
+
+    function _countEntries(uint256 id, uint256 c) internal view returns (uint256 n) {
+        address[] storage hs = _holders[c];
+        for (uint256 i; i < hs.length; i++) {
+            if (holderAt(id, c, hs[i]) <= 0) continue;
+            if (!isCustodian[c][hs[i]]) {
+                n++;
+                continue;
+            }
+            address[] storage ds = _depositors[c][hs[i]];
+            uint256 k;
+            for (uint256 j; j < ds.length; j++) {
+                if (custodyAt(id, c, hs[i], ds[j]) > 0) k++;
+            }
+            n += k == 0 ? 1 : k;
+        }
     }
 
     function _fundData(uint256 id, uint256 c, bytes32[] memory credits) internal view returns (Fund memory f) {
         uint256 aps = divs[id].amountPerShare;
-        address[] storage hs = _holders[c];
-        uint256 n;
-        for (uint256 i; i < hs.length; i++) {
-            if (holderAt(id, c, hs[i]) > 0) n++;
-        }
-        f.holders = new address[](n);
-        f.holderRaw = new uint256[](n);
+        uint256 n = _countEntries(id, c);
+        if (n > MAX_ENTRIES_PER_CHAIN) return f; // f.ok == false
+        f.holder = new address[](n);
+        f.ben = new address[](n);
+        f.raw = new uint256[](n);
+        f.ok = true;
         uint256 k;
+        address[] storage hs = _holders[c];
         for (uint256 i; i < hs.length; i++) {
-            int256 v = holderAt(id, c, hs[i]);
+            address h = hs[i];
+            int256 v = holderAt(id, c, h);
             if (v <= 0) continue;
-            f.holders[k] = hs[i];
-            f.holderRaw[k++] = uint256(v);
-            f.amount += uint256(v) * aps / 1e18;
             f.supplyRaw += uint256(v);
+            if (!isCustodian[c][h]) {
+                f.holder[k] = h;
+                f.ben[k] = h;
+                f.raw[k++] = uint256(v);
+                f.amount += uint256(v) * aps / 1e18;
+                continue;
+            }
+            uint256 start = k;
+            int256 attributed;
+            address[] storage ds = _depositors[c][h];
+            for (uint256 j; j < ds.length; j++) {
+                int256 cv = custodyAt(id, c, h, ds[j]);
+                if (cv < 0) f.ok = false;
+                if (cv <= 0) continue;
+                attributed += cv;
+                f.holder[k] = h;
+                f.ben[k] = ds[j];
+                f.raw[k++] = uint256(cv);
+                f.amount += uint256(cv) * aps / 1e18;
+            }
+            if (k == start) {
+                f.holder[k] = h;
+                f.ben[k] = address(0);
+                f.raw[k++] = 0;
+            }
+            if (attributed > v) f.ok = false;
+            else f.withheldRaw += uint256(v - attributed);
         }
         n = 0;
         for (uint256 i; i < credits.length; i++) {
@@ -484,7 +590,18 @@ contract KarryrRegister is AbstractReactive {
         Div storage d = divs[id];
         // Encoding matches KarryrPayout.FundData field order.
         bytes memory fundData = abi.encode(
-            id, uint64(id), d.recordTime, d.payTime, d.amountPerShare, f.holders, f.holderRaw, f.creditIds, f.creditTo, f.creditRaw
+            id,
+            uint64(id),
+            d.recordTime,
+            d.payTime,
+            d.amountPerShare,
+            f.holder,
+            f.ben,
+            f.raw,
+            f.withheldRaw,
+            f.creditIds,
+            f.creditTo,
+            f.creditRaw
         );
         SYSTEM.requestCallbackV_1_0(
             ISystemContract.CallbackConfiguration_V_1_0({

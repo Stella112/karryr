@@ -139,6 +139,14 @@ contract KarryrStock {
         return true;
     }
 
+    /// @notice Exact raw transferFrom; spends allowance in display units (toDisplay(amountRaw)).
+    function transferRawFrom(address from, address to, uint256 amountRaw) external returns (bool) {
+        uint256 a = allowance[from][msg.sender];
+        if (a != type(uint256).max) allowance[from][msg.sender] = a - toDisplay(amountRaw);
+        _move(from, to, amountRaw);
+        return true;
+    }
+
     // ---- exact raw transfer ----
     function transferRaw(address to, uint256 amountRaw) external returns (bool) {
         _move(msg.sender, to, amountRaw);

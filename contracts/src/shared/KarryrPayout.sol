@@ -5,16 +5,21 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {KarryrStock} from "./KarryrStock.sol";
 import {KarryrBridge} from "./KarryrBridge.sol";
+import {ICustody} from "../interfaces/ICustody.sol";
 
 /// @title KarryrPayout — one chain's dividend cash and entitlements.
 /// @notice The issuer pre-deposits kUSD (the reserve). A fund command from KarryrRegister earmarks exactly this
 ///         chain's share and sets entitlements — but only after re-verifying the Register's snapshot against this
 ///         chain's own records:
-///           - every holder's raw amount equals KarryrStock.rawBalanceAt(holder, recordTime);
-///           - the holders' sum equals KarryrStock.rawTotalSupplyAt(recordTime) (no holder missing);
+///           - a direct entry (holder == beneficiary) equals KarryrStock.rawBalanceAt(holder, recordTime);
+///           - a custody entry (holder = custodian, beneficiary = depositor) equals
+///             ICustody(holder).custodyRawAt(beneficiary, recordTime); a custodian's entries are grouped, their sum
+///             is <= the custodian's own record-time balance, and the remainder is the custodian's withheld amount;
+///           - sum(direct) + sum(custodian balances) == rawTotalSupplyAt(recordTime) (no holder missing);
 ///           - every in-transit credit is either not yet minted here, or minted after the record time to the same
 ///             recipient for the same amount.
 ///         Any mismatch reverts: no earmark, no Ack, the action never opens on this chain.
+///         A custodian itself never receives an entitlement (KARRYR Rights). Withheld amounts stay in the reserve.
 ///         Entitlements are non-transferable records keyed by (actionId, beneficiary).
 contract KarryrPayout {
     using SafeERC20 for IERC20;
@@ -30,8 +35,10 @@ contract KarryrPayout {
         uint256 recordTime;
         uint256 payTime;
         uint256 amountPerShare; // cash base units per 1e18 raw share
-        address[] holders;
-        uint256[] holderRaw;
+        address[] holder;
+        address[] ben;
+        uint256[] raw;
+        uint256 withheldRaw;
         bytes32[] creditIds;
         address[] creditTo;
         uint256[] creditRaw;
@@ -42,6 +49,7 @@ contract KarryrPayout {
         uint256 paid;
         uint256 payTime;
         uint256 supplySnapshotRaw; // record-time supply on this chain + in-transit credited here
+        uint256 withheldRaw;
         uint256 amountPerShare;
         bool open;
     }
@@ -53,12 +61,16 @@ contract KarryrPayout {
 
     event Funded(uint256 indexed actionId, uint256 amount, uint64 epoch, uint256 supplySnapshotRaw);
     event EntitlementSet(uint256 indexed actionId, address indexed beneficiary, uint256 amount);
+    event Withheld(uint256 indexed actionId, uint256 withheldRaw);
     event Paid(uint256 indexed actionId, address indexed beneficiary, uint256 amount, uint256 time);
 
     error NotControl();
     error InsufficientReserve(uint256 needed, uint256 free);
     error LengthMismatch();
     error HolderMismatch(address holder, uint256 claimedRaw, uint256 chainRaw);
+    error CustodyMismatch(address custodian, address beneficiary, uint256 claimedRaw, uint256 chainRaw);
+    error CustodyExceedsBalance(address custodian, uint256 attributedRaw, uint256 balanceRaw);
+    error WithheldMismatch(uint256 claimedRaw, uint256 chainRaw);
     error SupplyMismatch(uint256 holdersRaw, uint256 chainRaw);
     error CreditMismatch(bytes32 transferId);
     error NotOpen();
@@ -75,29 +87,58 @@ contract KarryrPayout {
         return cash.balanceOf(address(this)) - earmarked;
     }
 
+    function _decode(bytes calldata data) internal pure returns (FundData memory f) {
+        (
+            f.actionId,
+            f.epoch,
+            f.recordTime,
+            f.payTime,
+            f.amountPerShare,
+            f.holder,
+            f.ben,
+            f.raw,
+            f.withheldRaw,
+            f.creditIds,
+            f.creditTo,
+            f.creditRaw
+        ) = abi.decode(
+            data,
+            (
+                uint256,
+                uint64,
+                uint256,
+                uint256,
+                uint256,
+                address[],
+                address[],
+                uint256[],
+                uint256,
+                bytes32[],
+                address[],
+                uint256[]
+            )
+        );
+    }
+
     /// @notice Verify, earmark and set entitlements atomically. Idempotent per actionId.
     function fundAndSet(address, bytes calldata data) external {
         if (msg.sender != control) revert NotControl();
-        FundData memory f;
-        (f.actionId, f.epoch, f.recordTime, f.payTime, f.amountPerShare, f.holders, f.holderRaw, f.creditIds, f.creditTo, f.creditRaw)
-        = abi.decode(
-            data, (uint256, uint64, uint256, uint256, uint256, address[], uint256[], bytes32[], address[], uint256[])
-        );
+        FundData memory f = _decode(data);
         Action storage a = actions[f.actionId];
         if (a.open) return;
-        if (f.holders.length != f.holderRaw.length) revert LengthMismatch();
+        if (f.holder.length != f.ben.length || f.ben.length != f.raw.length) revert LengthMismatch();
         if (f.creditIds.length != f.creditTo.length || f.creditTo.length != f.creditRaw.length) {
             revert LengthMismatch();
         }
 
-        uint256 holdersRaw = _verifyHolders(f);
+        uint256 onChainRaw = _verifyEntries(f);
         uint256 creditsRaw = _verifyCredits(f);
 
         uint256 sum;
-        for (uint256 i; i < f.holders.length; i++) {
-            sum += f.holderRaw[i] * f.amountPerShare / 1e18;
+        for (uint256 i; i < f.raw.length; i++) {
+            sum += f.raw[i] * f.amountPerShare / 1e18;
         }
-        for (uint256 i; i < f.creditTo.length; i++) {
+        for (uint256 i; i < f.creditRaw.length; i++) {
             sum += f.creditRaw[i] * f.amountPerShare / 1e18;
         }
         uint256 free = freeReserve();
@@ -105,26 +146,50 @@ contract KarryrPayout {
 
         a.amount = sum;
         a.payTime = f.payTime;
-        a.supplySnapshotRaw = holdersRaw + creditsRaw;
+        a.supplySnapshotRaw = onChainRaw + creditsRaw;
+        a.withheldRaw = f.withheldRaw;
         a.amountPerShare = f.amountPerShare;
         a.open = true;
         earmarked += sum;
-        emit Funded(f.actionId, sum, f.epoch, holdersRaw + creditsRaw);
+        emit Funded(f.actionId, sum, f.epoch, onChainRaw + creditsRaw);
+        if (f.withheldRaw > 0) emit Withheld(f.actionId, f.withheldRaw);
 
-        for (uint256 i; i < f.holders.length; i++) {
-            _set(f.actionId, f.holders[i], f.holderRaw[i] * f.amountPerShare / 1e18);
+        for (uint256 i; i < f.ben.length; i++) {
+            _set(f.actionId, f.ben[i], f.raw[i] * f.amountPerShare / 1e18);
         }
         for (uint256 i; i < f.creditTo.length; i++) {
             _set(f.actionId, f.creditTo[i], f.creditRaw[i] * f.amountPerShare / 1e18);
         }
     }
 
-    function _verifyHolders(FundData memory f) internal view returns (uint256 total) {
-        for (uint256 i; i < f.holders.length; i++) {
-            uint256 onChain = stock.rawBalanceAt(f.holders[i], f.recordTime);
-            if (onChain != f.holderRaw[i]) revert HolderMismatch(f.holders[i], f.holderRaw[i], onChain);
-            total += onChain;
+    /// @return total raw accounted on this chain at the record time (direct + full custodian balances)
+    function _verifyEntries(FundData memory f) internal view returns (uint256 total) {
+        uint256 withheld;
+        uint256 n = f.holder.length;
+        uint256 i;
+        while (i < n) {
+            address h = f.holder[i];
+            if (f.ben[i] == h) {
+                uint256 onChain = stock.rawBalanceAt(h, f.recordTime);
+                if (onChain != f.raw[i]) revert HolderMismatch(h, f.raw[i], onChain);
+                total += onChain;
+                i++;
+                continue;
+            }
+            // custodian group
+            uint256 attributed;
+            while (i < n && f.holder[i] == h && f.ben[i] != h) {
+                uint256 c = ICustody(h).custodyRawAt(f.ben[i], f.recordTime);
+                if (c != f.raw[i]) revert CustodyMismatch(h, f.ben[i], f.raw[i], c);
+                attributed += c;
+                i++;
+            }
+            uint256 bal = stock.rawBalanceAt(h, f.recordTime);
+            if (attributed > bal) revert CustodyExceedsBalance(h, attributed, bal);
+            withheld += bal - attributed;
+            total += bal;
         }
+        if (withheld != f.withheldRaw) revert WithheldMismatch(f.withheldRaw, withheld);
         uint256 supplyAt = stock.rawTotalSupplyAt(f.recordTime);
         if (total != supplyAt) revert SupplyMismatch(total, supplyAt);
     }
@@ -140,7 +205,7 @@ contract KarryrPayout {
     }
 
     function _set(uint256 actionId, address who, uint256 amt) internal {
-        if (amt == 0) return;
+        if (amt == 0 || who == address(0)) return;
         entitlement[actionId][who] += amt;
         emit EntitlementSet(actionId, who, amt);
     }

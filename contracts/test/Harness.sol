@@ -10,6 +10,7 @@ import {KarryrRegister} from "../src/reactive/KarryrRegister.sol";
 import {KarryrPayout} from "../src/shared/KarryrPayout.sol";
 import {KarryrIssuer} from "../src/base/KarryrIssuer.sol";
 import {KUSD} from "../src/shared/KUSD.sol";
+import {KarryrLending} from "../src/shared/KarryrLending.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IReactive} from "reactive-lib/interfaces/IReactive.sol";
 import {ISystemContract} from "reactive-lib/interfaces/ISystemContract.sol";
@@ -39,6 +40,7 @@ abstract contract Harness is Test {
         KarryrControl control;
         KUSD cash;
         KarryrPayout payout;
+        KarryrLending lending;
     }
 
     KarryrIssuer issuer;
@@ -58,9 +60,9 @@ abstract contract Harness is Test {
         vm.warp(1_000_000);
 
         // Precompute the register address: in Foundry the test contract nonce bumps on CREATEs and calls
-        // (2 sides x (5 creates + 2 calls) + issuer = 15).
+        // (2 sides x (6 creates + 2 calls) + issuer = 17).
         uint64 n0 = vm.getNonce(address(this));
-        address predicted = vm.computeCreateAddress(address(this), n0 + 15);
+        address predicted = vm.computeCreateAddress(address(this), n0 + 17);
         a = _deploySide(BASE, UNI, predicted);
         b = _deploySide(UNI, BASE, predicted);
         vm.chainId(BASE);
@@ -69,15 +71,17 @@ abstract contract Harness is Test {
         vm.chainId(LASNA);
         reg = new KarryrRegister(
             BASE,
-            KarryrRegister.ChainCfg(address(a.stock), address(a.bridge), address(a.control), address(a.payout)),
+            KarryrRegister.ChainCfg(address(a.stock), address(a.bridge), address(a.control), address(a.payout), address(a.lending)),
             UNI,
-            KarryrRegister.ChainCfg(address(b.stock), address(b.bridge), address(b.control), address(b.payout)),
+            KarryrRegister.ChainCfg(address(b.stock), address(b.bridge), address(b.control), address(b.payout), address(b.lending)),
             address(issuer),
             DELAY
         );
         assertEq(address(reg), predicted, "register address prediction");
         a.cash.mint(address(a.payout), RESERVE);
         b.cash.mint(address(b.payout), RESERVE);
+        a.cash.mint(address(a.lending), RESERVE);
+        b.cash.mint(address(b.lending), RESERVE);
     }
 
     function _deploySide(uint256 chainId, uint256 peer, address register) internal returns (Side memory s) {
@@ -87,6 +91,8 @@ abstract contract Harness is Test {
         s.bridge = new KarryrBridge(s.stock, address(s.control), peer);
         s.cash = new KUSD();
         s.payout = new KarryrPayout(IERC20(address(s.cash)), address(s.control), s.stock, s.bridge);
+        s.lending = new KarryrLending(s.stock, IERC20(address(s.cash)), 100e6); // $100 per share
+        chainOf[address(s.lending)] = chainId;
         s.stock.setBridge(address(s.bridge));
         s.control.setTargets(s.bridge, s.payout);
         chainOf[address(s.payout)] = chainId;

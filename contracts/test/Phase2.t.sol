@@ -252,7 +252,7 @@ contract Phase2Test is Harness {
         _relay(vm.getRecordedLogs());
         assertTrue(baseFailed, "Base payout rejects the snapshot");
         assertEq(_state(id), reg.FUNDING(), "never opens");
-        (,,,,, bool open) = a.payout.actions(id);
+        (,,,,,, bool open) = a.payout.actions(id);
         assertFalse(open);
         assertEq(_ent(a, id, alice), 0);
         assertEq(a.payout.earmarked(), 0);
@@ -396,8 +396,8 @@ contract Phase2Test is Harness {
 
     function test_gas_cutWithFullHolderSetUnderBudget() public {
         _issue(alice, 1000e18);
-        // 24 holders on Base (cap), plus a few on Uni.
-        for (uint256 i; i < 23; i++) {
+        // 16 holders on Base (cap), plus a few on Uni.
+        for (uint256 i; i < 15; i++) {
             _xfer(a, BASE, alice, address(uint160(0x1000 + i)), 1e18);
         }
         _relay(_bridgeAtoB(alice, 10e18, bob));
