@@ -34,6 +34,9 @@ contract KarryrRegister is AbstractReactive {
     ///      out of gas (tx 0xbc14649f...f8e2). The proxy keeps ~181k of the limit for itself; mint path needs ~130k.
     uint64 public constant MINT_GAS = 600_000;
     uint64 public constant FUND_GAS = 2_000_000;
+    /// @dev Pay-time command: pays up to MAX_ENTRIES_PER_CHAIN beneficiaries, each possibly running a mandate
+    ///      (router swap + Aave repay). Sized generously; the destination Control pays for it.
+    uint64 public constant PAY_GAS = 9_000_000;
     uint256 public constant MAX_PER_TICK = 6;
     uint256 public constant SAFETY_MARGIN = 60;
     uint256 public constant MAX_HOLDERS_PER_CHAIN = 16;
@@ -118,6 +121,7 @@ contract KarryrRegister is AbstractReactive {
     mapping(uint256 => int256) public totalSnap;
     mapping(uint256 => bytes32[]) internal _credits; // transfers burned <= rt, minted > rt
     mapping(bytes32 => uint256) public cmdAction;
+    uint256[] public payPending; // OPEN dividends waiting for payTime; paid by a Register command, no keeper
 
     // ---- custody (KARRYR Rights)
     mapping(uint256 => mapping(address => bool)) public isCustodian;
@@ -142,6 +146,7 @@ contract KarryrRegister is AbstractReactive {
     event TransferQueued(bytes32 indexed transferId, uint256 dueTime);
     event MintRequested(bytes32 indexed transferId, bytes32 indexed commandId, uint256 dstChainId);
     event FundRequested(uint256 indexed actionId, bytes32 indexed commandId, uint256 chainId);
+    event PayRequested(uint256 indexed actionId, bytes32 indexed commandId, uint256 chainId);
     event CommandAcked(bytes32 indexed commandId, uint256 indexed chainId);
     event CronSet(bool on);
 
@@ -629,6 +634,9 @@ contract KarryrRegister is AbstractReactive {
             if (d.allocated == 0) {
                 d.state = CLOSED;
                 emit DividendState(id, CLOSED);
+            } else {
+                payPending.push(id);
+                _syncCron();
             }
         }
     }
@@ -688,11 +696,24 @@ contract KarryrRegister is AbstractReactive {
 
         uint256 aid = armedId;
         if (aid != 0 && block.timestamp >= divs[aid].recordTime + SAFETY_MARGIN) _cut(aid);
+
+        uint256 k;
+        while (k < payPending.length) {
+            uint256 pid = payPending[k];
+            if (block.timestamp < divs[pid].payTime + SAFETY_MARGIN) {
+                k++;
+                continue;
+            }
+            _requestPay(pid, chainA);
+            _requestPay(pid, chainB);
+            payPending[k] = payPending[payPending.length - 1];
+            payPending.pop();
+        }
         _syncCron();
     }
 
     function _syncCron() internal {
-        bool need = cursor < queue.length || armedId != 0;
+        bool need = cursor < queue.length || armedId != 0 || payPending.length != 0;
         if (need == cronOn) return;
         cronOn = need;
         if (need) SYSTEM.subscribe(block.chainid, CRON_EMITTER, CRON10, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
@@ -704,6 +725,27 @@ contract KarryrRegister is AbstractReactive {
 
     function mintCommandId(bytes32 transferId) public pure returns (bytes32) {
         return keccak256(abi.encode("MINT", transferId));
+    }
+
+    function _requestPay(uint256 id, uint256 c) internal {
+        bytes32 cmd = payCommandId(id, c);
+        SYSTEM.requestCallbackV_1_0(
+            ISystemContract.CallbackConfiguration_V_1_0({
+                chainId: c,
+                recipient: cfg[c].control,
+                gasLimit: PAY_GAS,
+                payload: abi.encodeWithSignature("dividendPay(address,bytes32,uint256)", address(0), cmd, id)
+            })
+        );
+        emit PayRequested(id, cmd, c);
+    }
+
+    function payCommandId(uint256 actionId, uint256 chainId) public pure returns (bytes32) {
+        return keccak256(abi.encode("PAY", actionId, chainId));
+    }
+
+    function payPendingCount() external view returns (uint256) {
+        return payPending.length;
     }
 
     function fundCommandId(uint256 actionId, uint256 chainId) public pure returns (bytes32) {

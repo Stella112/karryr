@@ -57,6 +57,19 @@ contract KarryrControl is AbstractCallback {
         emit Ack(commandId, block.chainid);
     }
 
+    /// @notice Pay-time command from KarryrRegister: pays every beneficiary of the action on this chain.
+    function dividendPay(address rvm, bytes32 commandId, uint256 actionId)
+        external
+        onlyServiceProvider
+        onlyCallbackSender(rvm)
+    {
+        if (!executed[commandId]) {
+            executed[commandId] = true;
+            payout.payAll(actionId);
+        }
+        emit Ack(commandId, block.chainid);
+    }
+
     function coverDebt() external {
         _coverDebt();
     }

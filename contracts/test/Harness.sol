@@ -54,7 +54,7 @@ abstract contract Harness is Test {
     uint256 constant PROXY_OVERHEAD = 181_000;
     uint256 cronBlock;
 
-    function setUp() public {
+    function setUp() public virtual {
         vm.etch(SYS, address(new MockSystem()).code);
         sys = MockSystem(payable(SYS));
         vm.warp(1_000_000);

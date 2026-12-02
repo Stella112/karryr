@@ -83,7 +83,8 @@ contract Phase2Test is Harness {
         assertEq(_ent(a, id, alice), 30e6);
         assertEq(_ent(b, id, bob), 20e6);
         assertEq(_ent(a, id, bob), 0);
-        assertFalse(reg.cronOn(), "cron off after cut");
+        assertTrue(reg.cronOn(), "cron stays on until the pay-time command");
+        assertEq(reg.payPendingCount(), 1);
     }
 
     // ------------------------------------------------------------------ matrix 2: spans the record time

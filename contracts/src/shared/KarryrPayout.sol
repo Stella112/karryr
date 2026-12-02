@@ -7,6 +7,11 @@ import {KarryrStock} from "./KarryrStock.sol";
 import {KarryrBridge} from "./KarryrBridge.sol";
 import {ICustody} from "../interfaces/ICustody.sol";
 
+interface IMandates {
+    function isMandated(address holder) external view returns (bool);
+    function execute(uint256 actionId, address holder, uint256 amount) external;
+}
+
 /// @title KarryrPayout — one chain's dividend cash and entitlements.
 /// @notice The issuer pre-deposits kUSD (the reserve). A fund command from KarryrRegister earmarks exactly this
 ///         chain's share and sets entitlements — but only after re-verifying the Register's snapshot against this
@@ -21,6 +26,8 @@ import {ICustody} from "../interfaces/ICustody.sol";
 ///         Any mismatch reverts: no earmark, no Ack, the action never opens on this chain.
 ///         A custodian itself never receives an entitlement (KARRYR Rights). Withheld amounts stay in the reserve.
 ///         Entitlements are non-transferable records keyed by (actionId, beneficiary).
+///         Paying a holder with a KarryrMandates mandate hands the cash to Mandates (Paid still names the holder).
+///         payAll(actionId) is called by KarryrControl when KarryrRegister's pay-time command arrives: no keeper.
 contract KarryrPayout {
     using SafeERC20 for IERC20;
 
@@ -28,6 +35,8 @@ contract KarryrPayout {
     address public immutable control;
     KarryrStock public immutable stock;
     KarryrBridge public immutable bridge;
+    address public immutable owner;
+    IMandates public mandates; // set once; zero on chains without mandates
 
     struct FundData {
         uint256 actionId;
@@ -58,6 +67,7 @@ contract KarryrPayout {
     mapping(uint256 => mapping(address => uint256)) public entitlement;
     mapping(uint256 => mapping(address => bool)) public isPaid;
     uint256 public earmarked; // unpaid amounts across all open actions
+    mapping(uint256 => address[]) internal _bens;
 
     event Funded(uint256 indexed actionId, uint256 amount, uint64 epoch, uint256 supplySnapshotRaw);
     event EntitlementSet(uint256 indexed actionId, address indexed beneficiary, uint256 amount);
@@ -75,12 +85,25 @@ contract KarryrPayout {
     error CreditMismatch(bytes32 transferId);
     error NotOpen();
     error TooEarly();
+    error NotOwner();
+    error AlreadySet();
 
     constructor(IERC20 cash_, address control_, KarryrStock stock_, KarryrBridge bridge_) {
         cash = cash_;
         control = control_;
         stock = stock_;
         bridge = bridge_;
+        owner = msg.sender;
+    }
+
+    function setMandates(IMandates m) external {
+        if (msg.sender != owner) revert NotOwner();
+        if (address(mandates) != address(0)) revert AlreadySet();
+        mandates = m;
+    }
+
+    function beneficiaries(uint256 actionId) external view returns (address[] memory) {
+        return _bens[actionId];
     }
 
     function freeReserve() public view returns (uint256) {
@@ -206,6 +229,7 @@ contract KarryrPayout {
 
     function _set(uint256 actionId, address who, uint256 amt) internal {
         if (amt == 0 || who == address(0)) return;
+        if (entitlement[actionId][who] == 0) _bens[actionId].push(who);
         entitlement[actionId][who] += amt;
         emit EntitlementSet(actionId, who, amt);
     }
@@ -220,6 +244,15 @@ contract KarryrPayout {
         }
     }
 
+    /// @notice Pay every beneficiary of an action (already-paid ones are skipped). Control only.
+    function payAll(uint256 actionId) external {
+        if (msg.sender != control) revert NotControl();
+        address[] storage b = _bens[actionId];
+        for (uint256 i; i < b.length; i++) {
+            _pay(actionId, b[i]);
+        }
+    }
+
     function _pay(uint256 actionId, address who) internal {
         Action storage a = actions[actionId];
         if (!a.open) revert NotOpen();
@@ -229,7 +262,13 @@ contract KarryrPayout {
         isPaid[actionId][who] = true;
         a.paid += amt;
         earmarked -= amt;
-        cash.safeTransfer(who, amt);
+        IMandates m = mandates;
+        if (address(m) != address(0) && m.isMandated(who)) {
+            cash.safeTransfer(address(m), amt);
+            m.execute(actionId, who, amt);
+        } else {
+            cash.safeTransfer(who, amt);
+        }
         emit Paid(actionId, who, amt, block.timestamp);
     }
 }
