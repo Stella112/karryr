@@ -81,3 +81,18 @@
 - Maris funded Ethereum Sepolia (0.1) and Unichain Sepolia (deployer now 0.0117 ETH).
 - Faucet request 0.08 Sepolia ETH → 8 lREACT: tx 0xe8874262cd6e7c40cbfda6b93b6ecfa79b99af7d76b1cb6e78c115064761249d. Lasna deployer now 9.68 lREACT.
 - Base Sepolia faucet 0x2afaFD298b23b62760711756088F75B7409f5967 has code (1534 bytes) but different bytecode from the Sepolia faucet; not used.
+
+## 2026-12-02 — Phase 3: KARRYR Rights (loan collateral)
+**Built:** `KarryrLending` (deposit/withdraw/borrow/repay/liquidate, LTV 50%, liq threshold 80%, collateral checkpoints, `ICustody.custodyRawAt`). Register subscribes to `Deposited`/`Withdrawn` (17 subs), mirrors custody per (chain, custodian, user) with snapshot-on-write, and cuts custodian balances into (custodian → depositor) entries; unattributed custodian tokens are withheld. Payout re-verifies every custody entry against `custodyRawAt(ben, rt)`, attributed ≤ custodian balance, withheld matches, supply matches. A custodian is never paid. `KarryrStock.transferRawFrom` added.
+**Cap:** 20 entries per chain (direct + custody). Cut estimate 644k at 20 entries (691k at 24 judged too close to the 700k budget).
+**Tests:** 48/48 (Probe 7, Phase1 16, Phase2 15, Phase3 10): matrix 8, deposit/withdraw/liquidation after rt, unattributed → withheld, custodian with no depositors, payout rejects wrong attribution, Register never sends custodian as direct holder.
+**Deploy v3** (`evidence/deploy-phase3.json`, `contracts/script/deploy-phase3.sh`): Register 0xBa8806299759fA5071c35C30C71fC4c16D1dBB63 tx 0x683860c296d26a12e0e9266d8a06ca7546657c71aef7ace23eef7269a5bcd64d. First run hit Unichain nonce lag after Base finished; script gained retries + `RESUME_BASE` and resumed with the same Base side (one orphan Unichain Control).
+**Live gate** (`evidence/phase3-collateral-1796251301.json`, `contracts/script/scenario/phase3-collateral.sh`): action 1, 0.5 kUSD/share, rt 1796251301. Bob = fresh wallet 0x5F7Bca52052153B0680E481881F59a12Dfc3FF84 (key in memory only, never written).
+- gas → bob 0x4bf77fb4a521b586e512e193889117bf79ef520fbeeeafde9b4c2d034334509e; issue 1000 → alice 0x0b72a518f9689f659c9734b72dec32b9359b94902600b1f746dc604a74b420e5; 100 → bob 0x2afa38d54adf0237271355c30c0d92a0ac82397fee992ef73dca36cd7461475b
+- bob approve 0xcf9eaf9aadb61c748c67de35ff2bb4f49132cfda48976e43c120aebaefa88177; deposit 60 0xc01d586f4490cb869276a9204c26418aadaa3b9d42d00e304b6fdb6b311439e6; borrow 1000 kUSD 0x6173326ba68d3a48fa1144f7f8d468498f3116d6f5f61baf37fe95f6eab656f5
+- declare 0x1ba038f1de211977e7125d38947a2bb26d087d1ea657edd7311d94b9d0ba022a; at declare: lending holds 60, bob wallet 40, lending record bob collateral 60; Register custody mirror bob = 60
+- cut on Lasna 0x7bd469b5e9178f47bfcc4354c6e9dadebc6ffb9e4bb882df8fa5e2b3be44f4cc: total 500 = allocated 500 + withheld 0 + residual 0
+- entitlements: alice 450 kUSD, **bob 50 (40 wallet + 60 collateral), lending contract 0**
+- pushPay [alice, bob, lending] 0x57884790d073f220a2020b4766112f9ce3d4b6d280dcc9c0c571f9884105ea48: Paid to alice and bob only; received alice 450, bob 50, **lending 0**
+- states 1→2→3→4→5 (CLOSED): 0x924393fae9ac4eb2dfd127b30c1ab37ecb420040804a0cc0944807a232e7087b, 0x7bd469b5e9178f47bfcc4354c6e9dadebc6ffb9e4bb882df8fa5e2b3be44f4cc, 0x41ecead333f8eb1017e99225d2a776acfbe576316b2cb60867b19771c88c34a1, 0xc115e945294a8fc72df9cb7f97109489cca882a2a97ebfa1ab22e3c52185b8e8, 0xb6c1a3c467541a7bad524573831201385771daf2dcf30dd40c569bba16117428
+**Gate: PASSED** — depositor receives the dividend, lending contract receives none.

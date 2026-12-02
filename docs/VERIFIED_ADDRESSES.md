@@ -66,7 +66,27 @@ Emitter `0x0000000000000000000000000000000000fffFfF` (LEGACY_SYSTEM_ADDR), 22151
 Both Controls' `_CALLBACK_SENDER` read back = Register ✅. Register funded via depositTo (tx 0xda2578109b296ca89dea2832648991ed3be67dbfad2b63290cb2a000a02a79b2), debt 0.
 Unused: two orphaned KarryrControl deploys on each of Base/Unichain from failed script runs (deployer nonces 7–8 Base, 1–2 Unichain); not referenced anywhere.
 
-### Phase 2 v2 — CURRENT (2026-11-30) — full record in `evidence/deploy-phase2.json`
+### Phase 3 v3 — CURRENT (2026-12-02) — full record in `evidence/deploy-phase3.json`
+| Contract | Chain | Address |
+|---|---|---|
+| KarryrRegister (17 subs, 20 entries/chain) | Lasna | 0xBa8806299759fA5071c35C30C71fC4c16D1dBB63 |
+| KarryrIssuer | Base Sepolia | 0xa2AF352587501B866be923cb693aC3938B48b318 |
+| KarryrControl | Base Sepolia | 0xFd0e840E5dcA60c54B3815a35c50e40ec3eEE8b9 |
+| KarryrStock (kAAPL) | Base Sepolia | 0x2a20208a2A60dfD310b2A6A4eA025BA270b071f1 |
+| KarryrBridge | Base Sepolia | 0x378f01F6a7B02001FCf00308C88B4575C93E343a |
+| kUSD | Base Sepolia | 0x1c8735Fbe17a731ae0Ed7076e30ab1E88d09E379 |
+| KarryrPayout | Base Sepolia | 0x9683F7a2671aa27a8391B799183B0D5B3aB92221 |
+| KarryrLending ($100/share, 1M kUSD liquidity) | Base Sepolia | 0x37c627170ce5e188A2B5f28BF1Bca9927dB7eBd6 |
+| KarryrControl | Unichain Sepolia | 0x046c74B3fcfD2734dca9ac0c87bc1f50090A259B |
+| KarryrStock (kAAPL) | Unichain Sepolia | 0x2F535fec539E28feAe00c68682eD1479CD44aadA |
+| KarryrBridge | Unichain Sepolia | 0xb77726402a3daA01fd683b0336bBC057e88f77bA |
+| kUSD | Unichain Sepolia | 0x910b3179C04742261c67c5020726a24a87D004A6 |
+| KarryrPayout | Unichain Sepolia | 0x254574B0f9A3771aCedf1Fa35258aAf7093c55B3 |
+| KarryrLending ($100/share, 1M kUSD liquidity) | Unichain Sepolia | 0xfDE061dC45aC59ED889188f42ae8b52BdD83c538 |
+All 14 verified with `cast code` (non-empty; Register 15,802 B). Both Controls accepted Register callbacks live (fund commands executed, Acks seen), so `_CALLBACK_SENDER` = Register. Register funded via depositTo tx 0x1b5b24e25559d42c39313d3d08d28bfd2fb053b3161f375865bc56c8dcc8af8e.
+Unused: one orphaned KarryrControl on Unichain from the first run (nonce-lag failure before Stock).
+
+### Phase 2 v2 — superseded (2026-11-30) — full record in `evidence/deploy-phase2.json`
 | Contract | Chain | Address |
 |---|---|---|
 | KarryrRegister (MINT_GAS 600k) | Lasna | 0x78BE12bFa211bC017FaC12d74642C64Fd01E5A8A |
