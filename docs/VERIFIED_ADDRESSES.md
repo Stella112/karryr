@@ -66,7 +66,36 @@ Emitter `0x0000000000000000000000000000000000fffFfF` (LEGACY_SYSTEM_ADDR), 22151
 Both Controls' `_CALLBACK_SENDER` read back = Register ✅. Register funded via depositTo (tx 0xda2578109b296ca89dea2832648991ed3be67dbfad2b63290cb2a000a02a79b2), debt 0.
 Unused: two orphaned KarryrControl deploys on each of Base/Unichain from failed script runs (deployer nonces 7–8 Base, 1–2 Unichain); not referenced anywhere.
 
-### Phase 3 v3 — CURRENT (2026-12-02) — full record in `evidence/deploy-phase3.json`
+### Phase 4 v4 — CURRENT (2026-12-03) — full record in `evidence/deploy-phase4.json`
+| Contract | Chain | Address |
+|---|---|---|
+| KarryrRegister (pay-time command, PAY_GAS 9M) | Lasna | 0xff5C507350BC0c4996D4c57219BCEBdc4aeB22C1 |
+| KarryrIssuer | Base Sepolia | 0x8C3c08fEa67e2eC7d5De668F1275E4D8ce51c376 |
+| KarryrMandates | Base Sepolia | 0xe075A9D741e0452dA07F143AB7AD17314FfBd3A7 |
+| KarryrUsdRouter (DEMO 1:1 kUSD->Aave USDC, pre-funded 10,000 USDC) | Base Sepolia | 0x27b00F7Ce79ac571Ec89A30645fdc5C86D0C876D |
+| KarryrControl | Base Sepolia | 0xC952613b99E119Eb9C09962B89648f9975A65281 |
+| KarryrStock (kAAPL) | Base Sepolia | 0x878451879D6FD5f81CA7af0893AD8d2ADca63068 |
+| KarryrBridge | Base Sepolia | 0x3208cf8365e5Aa09CA2Cac39eE0c347b37e56C16 |
+| kUSD | Base Sepolia | 0x06795231e245E1e69a4826dCC3De1304809d0B14 |
+| KarryrPayout | Base Sepolia | 0x7cF3250963051a26D044a271c97b0aD19576d645 |
+| KarryrLending | Base Sepolia | 0x7e6c6cA3CDf8f073ae31904d0d8633446d279C94 |
+| KarryrControl | Unichain Sepolia | 0xD833ccbB5af08B70C6c5D2cb9673a3a43B2BF7A4 |
+| KarryrStock (kAAPL) | Unichain Sepolia | 0xf79D9ef0E0a481EEC5595f05DDaB7cdB32815a6E |
+| KarryrBridge | Unichain Sepolia | 0x348f983383aEfc03316B464E65725F2Abe9Cb1A2 |
+| kUSD | Unichain Sepolia | 0x7ADbcdAEb4513921162868F51fACCF19bAAEDbC0 |
+| KarryrPayout | Unichain Sepolia | 0xf4955efAfd9962ddd9c32f9F33dB425210985241 |
+| KarryrLending | Unichain Sepolia | 0x60B25125Fc489bb5eD2EE85A6D78a875EB6b0697 |
+All 16 verified with `cast code` (non-empty; Register 16,627 B). Wiring read back: Payout(Base).mandates = Mandates, Mandates.payout = Payout(Base), router float = 10,000 USDC.
+
+Aave testnet extras (Base Sepolia), verified 2026-12-03:
+| Item | Address | Check |
+|---|---|---|
+| Aave testnet Faucet (owner of test USDC) | 0xD9145b5F45Ad4519c7ACcD6E0A4A82e83bB8A6Dc | code 18,261 B; `isPermissioned()` = false; mint simulated then used |
+| variableDebtBasSepUSDC | 0xfb3e85601b7feb3691bbb8779ef0e1069e347204 | `getReserveData(USDC)` word 10; symbol read back |
+| Aave test USDT (borrower collateral) | 0x0a215D8ba66387DCA84B284D18c3B4ec3de6E54a | in `getReservesList`; LTV 8050, supply cap 0 (none) |
+| Aave test WBTC | 0x54114591963CF60EF3aA63bEfD6eC263D98145a4 | supply reverted `SupplyCapExceeded` (cap full); not used |
+
+### Phase 3 v3 — superseded (2026-12-02) — full record in `evidence/deploy-phase3.json`
 | Contract | Chain | Address |
 |---|---|---|
 | KarryrRegister (17 subs, 20 entries/chain) | Lasna | 0xBa8806299759fA5071c35C30C71fC4c16D1dBB63 |
