@@ -47,7 +47,10 @@ contract KarryrMandates {
     address public payout;
 
     mapping(address => Mandate) public mandates;
+    /// @notice Other income routed through mandates (e.g. KarryrRateSwap settlements), registered by the owner.
+    mapping(address => bool) public incomeSource;
 
+    event IncomeSourceSet(address indexed source, bool allowed);
     event MandateSet(address indexed holder, uint16 repayBps, uint16 reinvestBps, uint16 savingsBps, address savingsTo);
     event MandateCleared(address indexed holder);
     event MandateExecuted(
@@ -85,6 +88,12 @@ contract KarryrMandates {
         payout = p;
     }
 
+    function setIncomeSource(address source, bool allowed) external {
+        if (msg.sender != owner) revert NotOwner();
+        incomeSource[source] = allowed;
+        emit IncomeSourceSet(source, allowed);
+    }
+
     function setMandate(uint16 repayBps, uint16 reinvestBps, uint16 savingsBps, address savingsTo) external {
         if (uint256(repayBps) + reinvestBps + savingsBps != BPS) revert BadSplit();
         if (savingsBps != 0 && savingsTo == address(0)) revert NoSavingsAddress();
@@ -101,9 +110,10 @@ contract KarryrMandates {
         return mandates[holder].on;
     }
 
-    /// @notice Called by KarryrPayout after it transferred `amount` kUSD here.
+    /// @notice Called by KarryrPayout (dividends) or a registered income source (other income) after it transferred
+    ///         `amount` kUSD here. `actionId` is the dividend action, or the source's own reference for other income.
     function execute(uint256 actionId, address holder, uint256 amount) external {
-        if (msg.sender != payout) revert NotPayout();
+        if (msg.sender != payout && !incomeSource[msg.sender]) revert NotPayout();
         Mandate memory m = mandates[holder];
         uint256 repayAmt = amount * m.repayBps / BPS;
         uint256 reinvestAmt = amount * m.reinvestBps / BPS;

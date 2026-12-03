@@ -18,6 +18,10 @@ contract KarryrRegister is AbstractReactive {
     // Cron: https://dev.reactive.network/reactive-contracts, verified on Lasna 2026-11-30 (docs/VERIFIED_ADDRESSES.md)
     address internal constant CRON_EMITTER = 0x0000000000000000000000000000000000fffFfF;
     uint256 internal constant CRON10 = 0x04463f7c1651e6b9774d7f85c85bb94654e3c46ca79b0c16fb16d4183307b687;
+    uint256 internal constant CRON100 = 0xb49937fb8970e19fd46d48f7e3fb00d659deac0347f79cd7cb542f0fc1503c70;
+    /// @dev Cron100 (~2 min) while waiting; Cron10 once something is due within this window (cut, ex-date, pay,
+    ///      split step) or a bridge mint is queued.
+    uint256 internal constant FAST_WINDOW = 240;
 
     uint256 internal constant T_ISSUED = uint256(keccak256("Issued(address,uint256,uint256)"));
     uint256 internal constant T_RAW = uint256(keccak256("RawTransfer(address,address,uint256,uint256)"));
@@ -120,17 +124,18 @@ contract KarryrRegister is AbstractReactive {
     int256 public totalIssued;
 
     // ---- holder mirror
-    mapping(uint256 => mapping(address => int256)) public bal;
+    mapping(uint256 => mapping(address => int256)) internal bal;
     mapping(uint256 => address[]) internal _holders;
     mapping(uint256 => mapping(address => bool)) internal isHolder;
 
     // ---- bridge
     mapping(bytes32 => Xfer) public xfers;
     bytes32[] public queue;
-    uint256 public cursor;
+    uint256 internal cursor;
     bytes32[] internal _unminted;
     mapping(bytes32 => uint256) internal _unmintedIdx; // 1-based
-    bool public cronOn;
+    uint8 public cronMode; // 0 off, 1 slow (Cron100), 2 fast (Cron10)
+    mapping(uint256 => uint64) internal cmdSeq; // per destination chain
 
     // ---- dividends
     mapping(uint256 => Div) public divs;
@@ -145,11 +150,11 @@ contract KarryrRegister is AbstractReactive {
     mapping(bytes32 => uint256) internal cmdAction;
     address public immutable owner;
     address public watchdog;
-    uint8 public constant KIND_MINT = 1;
-    uint8 public constant KIND_FUND = 2;
-    uint8 public constant KIND_PAY = 3;
-    uint8 public constant KIND_SPLIT = 4;
-    uint8 public constant KIND_EXDIV = 5;
+    uint8 internal constant KIND_MINT = 1;
+    uint8 internal constant KIND_FUND = 2;
+    uint8 internal constant KIND_PAY = 3;
+    uint8 internal constant KIND_SPLIT = 4;
+    uint8 internal constant KIND_EXDIV = 5;
 
     struct Split {
         uint8 state;
@@ -193,6 +198,10 @@ contract KarryrRegister is AbstractReactive {
     event PayRequested(uint256 indexed actionId, bytes32 indexed commandId, uint256 chainId);
     event CommandAcked(bytes32 indexed commandId, uint256 indexed chainId);
     event CronSet(bool on);
+    event CronMode(uint8 mode);
+    /// @notice Every outgoing command: epoch = the action it belongs to (0 for bridge mints), seq = per-chain counter.
+    ///         Re-sends get a new seq but keep the commandId, so a duplicate does nothing at the destination.
+    event CommandIssued(bytes32 indexed commandId, uint256 indexed chainId, uint64 epoch, uint64 seq);
     event Resent(bytes32 indexed commandId, uint8 kind, uint256 chainId, uint64 gasLimit);
     event SplitState(uint256 indexed actionId, uint8 state);
     /// @dev ref = actionId << 8 | step (the Watchdog passes it back to resend)
@@ -239,7 +248,7 @@ contract KarryrRegister is AbstractReactive {
     // ================================================================== react
 
     function react(LogRecord calldata log) external onlySystem {
-        if (log.contractAddress == CRON_EMITTER && log.topic0 == CRON10) {
+        if (log.contractAddress == CRON_EMITTER && (log.topic0 == CRON10 || log.topic0 == CRON100)) {
             _onCron();
             return;
         }
@@ -333,9 +342,6 @@ contract KarryrRegister is AbstractReactive {
         return _custSnapTaken[aid][c][cust][user] ? _custSnap[aid][c][cust][user] : custody[c][cust][user];
     }
 
-    function depositors(uint256 c, address cust) external view returns (address[] memory) {
-        return _depositors[c][cust];
-    }
 
     function _onBurn(LogRecord calldata log) internal {
         bytes32 id = bytes32(log.topic1);
@@ -419,7 +425,7 @@ contract KarryrRegister is AbstractReactive {
     }
 
     /// @dev An event dated at/before the latest cut's record time that arrives after the cut was missed by it.
-    uint256 public lastCutId;
+    uint256 internal lastCutId;
 
     function _checkLate(uint256 c, uint256 t) internal {
         uint256 id = lastCutId;
@@ -665,6 +671,7 @@ contract KarryrRegister is AbstractReactive {
     }
 
     function _sendFund(uint256 id, uint256 c, Fund memory f, uint64 gasLimit) internal {
+        _issued(fundCommandId(id, c), c, id);
         bytes32 cmd = fundCommandId(id, c);
         cmdAction[cmd] = id;
         Div storage d = divs[id];
@@ -790,13 +797,34 @@ contract KarryrRegister is AbstractReactive {
         _syncCron();
     }
 
+    function cronOn() public view returns (bool) {
+        return cronMode != 0;
+    }
+
     function _syncCron() internal {
-        bool need = cursor < queue.length || armedId != 0 || payPending.length != 0 || activeSplit != 0;
-        if (need == cronOn) return;
-        cronOn = need;
-        if (need) SYSTEM.subscribe(block.chainid, CRON_EMITTER, CRON10, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
-        else SYSTEM.unsubscribe(block.chainid, CRON_EMITTER, CRON10, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
-        emit CronSet(need);
+        uint8 mode;
+        if (cursor < queue.length || activeSplit != 0) {
+            mode = 2;
+        } else {
+            uint256 soon = block.timestamp + FAST_WINDOW;
+            uint256 aid = armedId;
+            if (aid != 0) mode = soon >= divs[aid].recordTime ? 2 : 1;
+            for (uint256 k; k < payPending.length && mode < 2; k++) {
+                mode = soon >= divs[payPending[k]].payTime + SAFETY_MARGIN ? 2 : 1;
+            }
+            if (mode < 2 && aid == 0 && lastCutId != 0 && !exDivSent[lastCutId] && divs[lastCutId].state != FAILED) mode = 2;
+        }
+        uint8 cur = cronMode;
+        if (mode == cur) return;
+        if (cur != 0) {
+            SYSTEM.unsubscribe(block.chainid, CRON_EMITTER, cur == 2 ? CRON10 : CRON100, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        }
+        if (mode != 0) {
+            SYSTEM.subscribe(block.chainid, CRON_EMITTER, mode == 2 ? CRON10 : CRON100, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        }
+        cronMode = mode;
+        if ((cur == 0) != (mode == 0)) emit CronSet(mode != 0);
+        emit CronMode(mode);
     }
 
     // ---------------------------------------------------------------- views / helpers
@@ -811,6 +839,7 @@ contract KarryrRegister is AbstractReactive {
     }
 
     function _sendPay(uint256 id, uint256 c, uint64 gasLimit) internal {
+        _issued(payCommandId(id, c), c, id);
         bytes32 cmd = payCommandId(id, c);
         SYSTEM.requestCallbackV_1_0(
             ISystemContract.CallbackConfiguration_V_1_0({
@@ -824,6 +853,7 @@ contract KarryrRegister is AbstractReactive {
 
     function _sendMint(bytes32 id, uint64 gasLimit) internal {
         Xfer storage x = xfers[id];
+        _issued(mintCommandId(id), x.dstChainId, 0);
         SYSTEM.requestCallbackV_1_0(
             ISystemContract.CallbackConfiguration_V_1_0({
                 chainId: x.dstChainId,
@@ -880,7 +910,7 @@ contract KarryrRegister is AbstractReactive {
             uint256 id = uint256(ref);
             cmd = exDivCommandId(id, c);
             if (acked[cmd] || !exDivSent[id]) return false;
-            _sendExDiv(id, gasLimit);
+            _sendExDiv(id, c, gasLimit);
         } else {
             return false;
         }
@@ -974,6 +1004,7 @@ contract KarryrRegister is AbstractReactive {
 
     function _sendSplit(uint256 id, uint8 step, uint256 c, uint64 gasLimit) internal {
         bytes32 cmd = splitCommandId(id, step, c);
+        _issued(cmd, c, id);
         bytes memory payload;
         if (step == STEP_PREPARE) {
             payload = abi.encodeWithSignature("splitPrepare(address,bytes32,uint256)", address(0), cmd, id);
@@ -998,22 +1029,33 @@ contract KarryrRegister is AbstractReactive {
 
     function _exDiv(uint256 id) internal {
         exDivSent[id] = true;
-        _sendExDiv(id, EXDIV_GAS);
+        _sendExDiv(id, chainA, EXDIV_GAS);
+        _sendExDiv(id, chainB, EXDIV_GAS);
         emit ExDividendRequested(id, exDivCommandId(id, chainA), chainA);
+        emit ExDividendRequested(id, exDivCommandId(id, chainB), chainB);
     }
 
-    function _sendExDiv(uint256 id, uint64 gasLimit) internal {
+    function _sendExDiv(uint256 id, uint256 c, uint64 gasLimit) internal {
+        _issued(exDivCommandId(id, c), c, id);
         uint256 displayAps = divs[id].amountPerShare * 1e18 / multiplier;
         SYSTEM.requestCallbackV_1_0(
             ISystemContract.CallbackConfiguration_V_1_0({
-                chainId: chainA,
-                recipient: cfg[chainA].control,
+                chainId: c,
+                recipient: cfg[c].control,
                 gasLimit: gasLimit,
                 payload: abi.encodeWithSignature(
-                    "exDividend(address,bytes32,uint256,uint256)", address(0), exDivCommandId(id, chainA), id, displayAps
+                    "exDividend(address,bytes32,uint256,uint256)", address(0), exDivCommandId(id, c), id, displayAps
                 )
             })
         );
+    }
+
+    function cmdSeqOf(uint256 c) external view returns (uint64) {
+        return cmdSeq[c];
+    }
+
+    function _issued(bytes32 cmd, uint256 c, uint256 epoch) internal {
+        emit CommandIssued(cmd, c, uint64(epoch), ++cmdSeq[c]);
     }
 
     function splitCommandId(uint256 actionId, uint8 step, uint256 chainId) public pure returns (bytes32) {
@@ -1058,17 +1100,11 @@ contract KarryrRegister is AbstractReactive {
         return sA >= 0 && sB >= 0 && inTransit >= 0 && sA + sB + inTransit == totalIssued;
     }
 
-    function holders(uint256 c) external view returns (address[] memory) {
-        return _holders[c];
-    }
 
     function queueLength() external view returns (uint256) {
         return queue.length;
     }
 
-    function unmintedCount() external view returns (uint256) {
-        return _unminted.length;
-    }
 
     function _emitInvariant() internal {
         emit Invariant(0, supply[chainA], supply[chainB], inTransit, totalIssued, invariantHolds());

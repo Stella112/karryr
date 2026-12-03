@@ -1,0 +1,79 @@
+# KARRYR
+
+An on-chain transfer agent for a tokenized stock that lives on more than one chain. KARRYR keeps the official
+cross-chain record of kAAPL (a demo stock on Base Sepolia and Unichain Sepolia) on **Reactive Lasna**, and runs every
+corporate action from it — dividends, splits, entitlements — with **no keeper**: each step is an on-chain event, a
+Reactive reaction, and a destination callback, each with its own transaction hash.
+
+Built for the Reactive Omni Buildathon (track: *Set It and Forget It*), Nov 5 – Dec 5, 2026.
+
+## The problem
+
+Tokenized stocks now trade on several chains and inside DeFi contracts, and the paper-world machinery for corporate
+actions does not follow them:
+
+- **Holders can't be enumerated across chains and contracts.** LayerZero's tokenized-equities write-up calls corporate
+  actions the requirement teams most often underestimate: an issuer cannot pay a dividend to holders it cannot
+  enumerate across every chain where the token exists. Tokens held by an AMM, a lending market or a bridge are held by
+  the contract, not by their economic owner. — [LayerZero: Tokenized Equities](https://layerzero.network/blog/tokenized-equities)
+  (the brief dates this to Aug 2026; the post's date is UNVERIFIED), [Allium: Corporate actions for tokenized securities](https://www.allium.so/blog/corporate-actions-for-tokenized-securities/)
+- **Multipliers break naive accounting.** RWA.xyz found reported supply of Robinhood's tokenized stocks overstated by
+  about 64,000 tokens — a 56% discrepancy across 21 tokens (as of Jan 23, 2026) — because third parties apply plain
+  ERC-20 logic to tokens whose supply is adjusted by an internal multiplier (return of capital, reverse splits). —
+  [RWA.xyz](https://app.rwa.xyz/blog/robinhoods-tokenized-stocks-the-good-the-bad-and-the-fix), [Odaily](https://www.odaily.news/en/post/5209117)
+- **Incumbents are prototyping exactly this.** Swift and Chainlink demonstrated an automated cash dividend on tokenized
+  equities across four blockchains (Swift Hackathon, presented at Sibos, Oct 1, 2026) — a controlled demo, not a
+  production service. — [Chainlink blog](https://chain.link/blog/chainlink-swift-hackathon-2026), [The Token Press](https://www.thetokenpress.com/article/chainlink-demonstrates-tokenized-dividends-across-four-blockchains-975bfccb)
+- **Tokenized securities are going mainstream.** DTCC launched its Tokenization Service on Oct 28, 2026 (20
+  participants at launch, transfers on Canton and a private Besu chain). — [Crypto Briefing](https://cryptobriefing.com/dtcc-launches-tokenization-service-150-firms/),
+  [JD Supra](https://www.jdsupra.com/legalnews/the-launch-of-dtcc-s-tokenization-5481374/)
+
+## How KARRYR differs
+
+| Problem | KARRYR |
+|---|---|
+| Holder enumeration across chains | The Register on Lasna mirrors every holder on every chain from events (snapshot-on-write at the record time) |
+| Tokens in flight at the record date | Burned-but-not-minted transfers are credited to the recipient on the destination chain (**KARRYR Proof** invariant: supply A + supply B + in transit = total issued) |
+| Tokens held by contracts | **KARRYR Rights**: lending collateral, vesting, claim links and vaults attribute the dividend to the real owner; the contract gets nothing |
+| Trust in the snapshot | Each chain's Payout re-verifies the Register's snapshot against its own timestamped checkpoints before funding; any mismatch means no Ack and the dividend never opens |
+| Splits on several chains | **KARRYR Sync**: pause → commit (multiplier + rescale lending price, pool, orders, alerts) → resume, resume only after every chain acked; abortable only before commit |
+| Keepers | None: payments, mandates, resends and splits run from Reactive cron and events. A **Watchdog** re-sends unconfirmed commands with stepped gas |
+| What holders do with dividends | **Mandates**: repay real Aave v3 debt, reinvest via a pool, or save — at pay time, with no user action |
+
+## Repository
+
+```
+contracts/   Foundry: src/{reactive,base,shared,interfaces}, test/ (mock SYSTEM harness), script/ (deploy, scenario, latency, report)
+web/         Next.js app (App Router, wagmi/viem) reading from chain and evidence/
+evidence/    run files written by the scenario scripts: every tx hash, timestamps, results
+docs/        BUILD_LOG, VERIFIED_ADDRESSES, ARCHITECTURE, CLAIMS, JUDGE, IDEAS
+```
+
+## Run it
+
+Prerequisites: Foundry (solc 0.8.29), Node 20+, Python 3.11, and a `.env` at the repo root (see `.env.example`;
+variable names only: `DEPLOYER_PRIVATE_KEY`, `DEPLOYER_ADDRESS`, `LASNA_RPC`, `BASE_SEPOLIA_RPC`, `UNICHAIN_SEPOLIA_RPC`).
+
+```
+cd contracts && forge test            # full suite: unit, scenario matrix, gas budgets
+./script/deploy-phase8.sh             # deploy the full system on Lasna + Base Sepolia + Unichain Sepolia
+./script/scenario/phase2-dividend.sh  # …and any other scenario in script/scenario/ — each writes evidence/<name>-<time>.json
+python script/latency/bridge_latency.py 20   # latency over 20 bridge transfers, three clocks
+python script/report/issuer_report.py ../evidence/deploy-phase7.json 1       # cap table + paid vs owed CSV
+cd ../web && npm install && npm run dev      # the app at http://localhost:3000 (RPCs from web/.env.local)
+```
+
+Deploying needs testnet funds on all three chains (Lasna lREACT via the Reactive faucet on Ethereum Sepolia).
+
+## Verify it
+
+- **Addresses:** `docs/VERIFIED_ADDRESSES.md` — every address checked with `cast code`, per deployment.
+- **Every claim → its proof:** `docs/CLAIMS.md` maps each statement in this README to a test and/or a live transaction.
+- **Live runs:** `docs/BUILD_LOG.md` has every phase gate with tx hashes; `docs/JUDGE.md` (generated from `evidence/`)
+  lists origin → reaction → callback hashes per scenario and the measured latency.
+- **The app:** Ledger (live invariant), Holder, Issuer (state machine per chain), Evidence (every recorded tx, linked).
+
+## Honest limits
+
+Testnets only; kUSD is a demo stablecoin; the pool, orders, alerts and the USD router are labelled demos; the naive
+lending market is a control for comparison. Deviations from the brief are logged in `docs/BUILD_LOG.md`.

@@ -7,6 +7,11 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {AbstractCallback} from "reactive-lib/base/AbstractCallback.sol";
 import {IPayable} from "reactive-lib/interfaces/IPayable.sol";
 
+interface IIncomeMandates {
+    function isMandated(address holder) external view returns (bool);
+    function execute(uint256 ref, address holder, uint256 amount) external;
+}
+
 interface IAaveDebtIndex {
     function getReserveNormalizedVariableDebt(address asset) external view returns (uint256);
 }
@@ -49,6 +54,10 @@ contract KarryrRateSwap is PositionNFT, AbstractCallback {
     IERC20 public immutable cash;
     IAaveDebtIndex public immutable aavePool;
     address public immutable usdc;
+    address public immutable deployer;
+    /// @notice Optional: settlements paid to a holder with a KarryrMandates mandate are routed through it
+    ///         ("other income": a rate lock's net receipts follow the holder's repay / reinvest / savings split).
+    IIncomeMandates public mandates;
     Swap[] internal _swaps;
 
     event SwapOpened(uint256 indexed id, uint256 notional, uint256 fixedBps, uint256 period, uint256 periods, uint256 maintenance);
@@ -69,6 +78,8 @@ contract KarryrRateSwap is PositionNFT, AbstractCallback {
     error TooEarly();
     error FixedLegMismatch(uint256 expected, uint256 got);
     error FloatingLegMismatch(uint256 expected, uint256 got);
+    error NotDeployer();
+    error MandatesAlreadySet();
 
     constructor(address proxy, address agent, IERC20 cash_, IAaveDebtIndex aavePool_, address usdc_)
         payable
@@ -78,6 +89,24 @@ contract KarryrRateSwap is PositionNFT, AbstractCallback {
         cash = cash_;
         aavePool = aavePool_;
         usdc = usdc_;
+        deployer = msg.sender;
+    }
+
+    function setMandates(IIncomeMandates m) external {
+        if (msg.sender != deployer) revert NotDeployer();
+        if (address(mandates) != address(0)) revert MandatesAlreadySet();
+        mandates = m;
+    }
+
+    /// @dev Pays a settlement to a position owner, through their mandate when they have one.
+    function _payOut(uint256 ref, address to, uint256 amount) internal {
+        IIncomeMandates m = mandates;
+        if (address(m) != address(0) && m.isMandated(to)) {
+            cash.safeTransfer(address(m), amount);
+            m.execute(ref, to, amount);
+        } else {
+            cash.safeTransfer(to, amount);
+        }
     }
 
     function swapCount() external view returns (uint256) {
@@ -170,7 +199,7 @@ contract KarryrRateSwap is PositionNFT, AbstractCallback {
         s.margin[loser] -= uint128(paid);
         s.lastIndex = indexEnd;
         s.settled = uint16(k);
-        if (paid > 0) cash.safeTransfer(ownerOf(2 * id + (1 - loser)), paid);
+        if (paid > 0) _payOut(id << 16 | k, ownerOf(2 * id + (1 - loser)), paid);
         emit Settled(id, k, indexEnd, fl, fx, net, paid);
 
         if (k == s.periods) return _close(id, CLOSED, k);
