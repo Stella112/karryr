@@ -133,3 +133,6 @@
 - **No double funding:** exactly 1 Funded log on Base since the declare; Control.executed = true; entitlements alice 400, carol 100 kUSD.
 - Dividend then OPEN -> paid by the Register's pay-time command (Base Ack 0x53ee0f56300b05520022e4d210c9e139c6ab84493ec2e24724f0b2f14e16e747) -> CLOSED; carol received 100 kUSD; earmarked back to 0.
 **Gate: PASSED** — a callback dropped on purpose was recovered by the watchdog with gas stepping; funded once.
+
+## 2026-12-03 — Funding top-up
+- Maris funded the deployer with 0.07 Sepolia ETH. Faucet request 0.06 Sepolia ETH -> 6 lREACT: tx 0x42cb5f824f992c7fc840556d60c5c858709eea8f96ef307f007fed17b7c6b2d5. Lasna deployer now 6.84 lREACT.
