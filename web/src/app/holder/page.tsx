@@ -2,6 +2,7 @@ import { isAddress, parseAbi, type Address } from "viem";
 import { BASE, LASNA, UNI, client } from "@/lib/chains";
 import { current, hashesOf, index, load } from "@/lib/evidence";
 import { CHAIN_NAME, short, txUrl } from "@/lib/explorer";
+import HolderActions from "./actions";
 import { EV, erc20Abi, fmt, historyFromEvidence, latestLogs, ledgerAbi, lendingAbi, mandatesAbi, stockAbi } from "@/lib/reads";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,12 @@ export default async function Holder({ searchParams }: { searchParams: Promise<{
         <button type="submit">Look up</button>
       </form>
       {addr && !ok && <p className="bad">Not an address.</p>}
+      {d && (
+        <details style={{ margin: "0 0 16px" }}>
+          <summary>Act with your wallet: deposit collateral, borrow, set a mandate</summary>
+          <HolderActions stock={d.baseSepolia.stock} lending={d.baseSepolia.lending} mandates={d.mandates?.address} />
+        </details>
+      )}
       {ok && d && <HolderData d={d} who={addr as Address} />}
     </>
   );
@@ -57,7 +64,8 @@ async function HolderData({ d, who }: { d: any; who: Address }) {
     rights.vault ? bc.readContract({ address: rights.vault, abi: erc20Abi, functionName: "balanceOf", args: [who] }) : 0n,
     d.mandates?.address ? bc.readContract({ address: d.mandates.address, abi: mandatesAbi, functionName: "mandates", args: [who] }) : null,
   ]);
-  const [paidB, paidU, mandEx, burnsB, burnsU] = await Promise.all([
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [paidB, paidU, mandEx, burnsB, burnsU]: any[][] = await Promise.all([
     latestLogs(BASE, d.baseSepolia.payout, EV.paid, { args: { beneficiary: who }, want: 10, maxChunks: 60 }),
     latestLogs(UNI, d.unichainSepolia.payout, EV.paid, { args: { beneficiary: who }, want: 10, chunk: 2000, maxChunks: 20 }),
     d.mandates?.address ? latestLogs(BASE, d.mandates.address, EV.mandate, { args: { holder: who }, want: 10, maxChunks: 60 }) : [],

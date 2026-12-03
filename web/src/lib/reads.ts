@@ -167,7 +167,8 @@ export async function historyFromEvidence(
           // decodeEventLog with a single-event ABI does not check the signature: match topic0 explicitly
           if (log.topics[0]?.toLowerCase() !== toEventSelector(e.event).toLowerCase()) continue;
           try {
-            const dec = decodeEventLog({ abi: [e.event], data: log.data, topics: log.topics });
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const dec = decodeEventLog({ abi: [e.event], data: log.data, topics: log.topics }) as any;
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const a = dec.args as any;
             if (String(a[e.field]).toLowerCase() === w) out.push({ kind: e.name, chainId, hash, logIndex: log.logIndex, args: a, run: r.file });

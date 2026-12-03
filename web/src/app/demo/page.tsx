@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 // and writes a run file to evidence/. The browser cannot hold keys or run them; this panel shows the exact command
 // and links the latest run file produced by it.
 const SCENARIOS = [
+  { name: "THE DEMO: one record date, five people (Alice, Bob, Dami, Ezra, Chidi)", script: "demo-five.sh", prefix: "demo-five-" },
   { name: "Bridge with delivery delay (Phase 1)", script: "phase1-bridge.sh", prefix: "phase1-bridge-" },
   { name: "Record date with a holder mid-bridge — Alice (Phase 2)", script: "phase2-dividend.sh", prefix: "phase2-dividend-1" },
   { name: "Shares as loan collateral — Bob (Phase 3)", script: "phase3-collateral.sh", prefix: "phase3-collateral-" },
