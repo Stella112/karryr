@@ -115,15 +115,38 @@ abstract contract Harness is Test {
     function _relayAs(Vm.Log[] memory logs, uint256 batch) internal {
         for (uint256 i; i < logs.length; i++) {
             uint256 cid = chainOf[logs[i].emitter];
-            if (cid == 0 || !_subscribed(cid, logs[i].emitter, uint256(logs[i].topics[0]))) continue;
+            if (cid == 0) continue;
             IReactive.LogRecord memory r = _toRecord(logs[i], cid, i);
             r.txHash = uint256(keccak256(abi.encode(logs[i].emitter, logs[i].data, i, batch)));
-            _react(r);
+            if (_subscribedBy(address(reg), cid, logs[i].emitter, r.topic0)) _react(r);
+            for (uint256 k; k < extraReactives.length; k++) {
+                if (_subscribedBy(extraReactives[k], cid, logs[i].emitter, r.topic0)) _reactTo(extraReactives[k], r);
+            }
         }
     }
 
     /// Distinguishes identical logs from different transactions (real txs have distinct hashes).
     uint256 relayBatch;
+
+    /// Other reactive contracts (e.g. KarryrWatchdog) that receive logs matching their own subscriptions.
+    address[] extraReactives;
+
+    function _subscribedBy(address who, uint256 cid, address c, uint256 t0) internal view returns (bool) {
+        uint256 n = sys.subCount();
+        for (uint256 i; i < n; i++) {
+            (uint256 sc, address sa, uint256 st0,,,) = sys.subs(i);
+            if (sc == cid && sa == c && st0 == t0 && sys.subBy(i) == who) return true;
+        }
+        return false;
+    }
+
+    function _reactTo(address target, IReactive.LogRecord memory r) internal {
+        uint256 prev = block.chainid;
+        vm.chainId(LASNA);
+        vm.prank(SYS);
+        IReactive(payable(target)).react(r);
+        vm.chainId(prev);
+    }
 
     /// The network only delivers logs matching a subscription.
     function _subscribed(uint256 cid, address c, uint256 t0) internal view returns (bool) {

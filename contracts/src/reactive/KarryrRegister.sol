@@ -121,6 +121,11 @@ contract KarryrRegister is AbstractReactive {
     mapping(uint256 => int256) public totalSnap;
     mapping(uint256 => bytes32[]) internal _credits; // transfers burned <= rt, minted > rt
     mapping(bytes32 => uint256) public cmdAction;
+    address public immutable owner;
+    address public watchdog;
+    uint8 public constant KIND_MINT = 1;
+    uint8 public constant KIND_FUND = 2;
+    uint8 public constant KIND_PAY = 3;
     uint256[] public payPending; // OPEN dividends waiting for payTime; paid by a Register command, no keeper
 
     // ---- custody (KARRYR Rights)
@@ -149,12 +154,17 @@ contract KarryrRegister is AbstractReactive {
     event PayRequested(uint256 indexed actionId, bytes32 indexed commandId, uint256 chainId);
     event CommandAcked(bytes32 indexed commandId, uint256 indexed chainId);
     event CronSet(bool on);
+    event Resent(bytes32 indexed commandId, uint8 kind, uint256 chainId, uint64 gasLimit);
 
     error UnknownLog();
+    error NotWatchdog();
+    error NotOwner();
+    error AlreadySet();
 
     constructor(uint256 chainA_, ChainCfg memory a, uint256 chainB_, ChainCfg memory b, address issuer_, uint256 delay_)
         payable
     {
+        owner = msg.sender;
         chainA = chainA_;
         chainB = chainB_;
         issuer = issuer_;
@@ -590,6 +600,11 @@ contract KarryrRegister is AbstractReactive {
     }
 
     function _requestFund(uint256 id, uint256 c, Fund memory f) internal {
+        _sendFund(id, c, f, FUND_GAS);
+        emit FundRequested(id, fundCommandId(id, c), c);
+    }
+
+    function _sendFund(uint256 id, uint256 c, Fund memory f, uint64 gasLimit) internal {
         bytes32 cmd = fundCommandId(id, c);
         cmdAction[cmd] = id;
         Div storage d = divs[id];
@@ -612,11 +627,10 @@ contract KarryrRegister is AbstractReactive {
             ISystemContract.CallbackConfiguration_V_1_0({
                 chainId: c,
                 recipient: cfg[c].control,
-                gasLimit: FUND_GAS,
+                gasLimit: gasLimit,
                 payload: abi.encodeWithSignature("dividendFund(address,bytes32,bytes)", address(0), cmd, fundData)
             })
         );
-        emit FundRequested(id, cmd, c);
     }
 
     function _onAck(LogRecord calldata log) internal {
@@ -672,23 +686,8 @@ contract KarryrRegister is AbstractReactive {
             }
             if (block.timestamp < x.burnTime + delay) break;
             x.requested = true;
-            bytes32 commandId = mintCommandId(id);
-            SYSTEM.requestCallbackV_1_0(
-                ISystemContract.CallbackConfiguration_V_1_0({
-                    chainId: x.dstChainId,
-                    recipient: cfg[x.dstChainId].control,
-                    gasLimit: MINT_GAS,
-                    payload: abi.encodeWithSignature(
-                        "bridgeMint(address,bytes32,bytes32,address,uint256)",
-                        address(0),
-                        commandId,
-                        id,
-                        x.recipient,
-                        x.amountRaw
-                    )
-                })
-            );
-            emit MintRequested(id, commandId, x.dstChainId);
+            _sendMint(id, MINT_GAS);
+            emit MintRequested(id, mintCommandId(id), x.dstChainId);
             sent++;
             i++;
         }
@@ -728,16 +727,81 @@ contract KarryrRegister is AbstractReactive {
     }
 
     function _requestPay(uint256 id, uint256 c) internal {
+        _sendPay(id, c, PAY_GAS);
+        emit PayRequested(id, payCommandId(id, c), c);
+    }
+
+    function _sendPay(uint256 id, uint256 c, uint64 gasLimit) internal {
         bytes32 cmd = payCommandId(id, c);
         SYSTEM.requestCallbackV_1_0(
             ISystemContract.CallbackConfiguration_V_1_0({
                 chainId: c,
                 recipient: cfg[c].control,
-                gasLimit: PAY_GAS,
+                gasLimit: gasLimit,
                 payload: abi.encodeWithSignature("dividendPay(address,bytes32,uint256)", address(0), cmd, id)
             })
         );
-        emit PayRequested(id, cmd, c);
+    }
+
+    function _sendMint(bytes32 id, uint64 gasLimit) internal {
+        Xfer storage x = xfers[id];
+        SYSTEM.requestCallbackV_1_0(
+            ISystemContract.CallbackConfiguration_V_1_0({
+                chainId: x.dstChainId,
+                recipient: cfg[x.dstChainId].control,
+                gasLimit: gasLimit,
+                payload: abi.encodeWithSignature(
+                    "bridgeMint(address,bytes32,bytes32,address,uint256)",
+                    address(0),
+                    mintCommandId(id),
+                    id,
+                    x.recipient,
+                    x.amountRaw
+                )
+            })
+        );
+    }
+
+    // ---------------------------------------------------------------- watchdog resend (Phase 5)
+
+    /// @notice Re-request an unacknowledged command with a stepped gas limit. Only KarryrWatchdog.
+    ///         The payload is rebuilt from this contract's own state, so the callback still comes from the Register
+    ///         (the destinations only accept the Register as callback sender). The commandId is unchanged, so a
+    ///         command that did execute is not re-executed (Control dedupe) and is acked again.
+    /// @param kind 1 = mint (ref = transferId), 2 = fund (ref = actionId), 3 = pay (ref = actionId)
+    /// @return sent false when the command is already acked or not resendable (nothing requested)
+    function resend(uint8 kind, bytes32 ref, uint256 c, uint64 gasLimit) external returns (bool sent) {
+        if (msg.sender != watchdog) revert NotWatchdog();
+        bytes32 cmd;
+        if (kind == KIND_MINT) {
+            Xfer storage x = xfers[ref];
+            if (!x.requested || x.mintSeen) return false;
+            cmd = mintCommandId(ref);
+            if (acked[cmd]) return false;
+            _sendMint(ref, gasLimit);
+        } else if (kind == KIND_FUND) {
+            uint256 id = uint256(ref);
+            cmd = fundCommandId(id, c);
+            if (acked[cmd] || divs[id].state != FUNDING || cmdAction[cmd] != id) return false;
+            bytes32[] memory credits = _creditList(id, divs[id].recordTime);
+            _sendFund(id, c, _fundData(id, c, credits), gasLimit);
+        } else if (kind == KIND_PAY) {
+            uint256 id = uint256(ref);
+            cmd = payCommandId(id, c);
+            uint8 st = divs[id].state;
+            if (acked[cmd] || (st != OPEN && st != PAYING)) return false;
+            _sendPay(id, c, gasLimit);
+        } else {
+            return false;
+        }
+        emit Resent(cmd, kind, c, gasLimit);
+        return true;
+    }
+
+    function setWatchdog(address w) external {
+        if (msg.sender != owner) revert NotOwner();
+        if (watchdog != address(0)) revert AlreadySet();
+        watchdog = w;
     }
 
     function payCommandId(uint256 actionId, uint256 chainId) public pure returns (bytes32) {

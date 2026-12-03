@@ -15,6 +15,7 @@ contract MockSystem {
     }
 
     Sub[] public subs;
+    address[] public subBy; // subscriber of subs[i]
     uint256 public unsubCount;
     bool public light; // only count callbacks (gas measurement without mock storage cost)
     uint256 public lightCount;
@@ -29,6 +30,7 @@ contract MockSystem {
 
     function subscribe(uint256 a, address b, uint256 c, uint256 d, uint256 e, uint256 f) external {
         subs.push(Sub(a, b, c, d, e, f));
+        subBy.push(msg.sender);
     }
 
     function unsubscribe(uint256, address, uint256, uint256, uint256, uint256) external {
