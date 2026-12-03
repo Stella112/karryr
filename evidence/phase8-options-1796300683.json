@@ -1,0 +1,70 @@
+{
+ "scenario": "phase8-mandate-reinvest-and-savings",
+ "actionId": 1,
+ "amountPerShare": 500000,
+ "recordTime": 1796300683,
+ "payTime": 1796300743,
+ "addresses": {
+  "ivy": "0x907B01eD9AdCB4a413872312eAB85196E69EE81B",
+  "savings": "0xfB2EfbFAd9f24ea0D55D45C41AF815955f5a65BC",
+  "mandates": "0xFd0b23752f5Aa4EDB74CF6a7C950Da5B645BFfec",
+  "pool": "0x1209AAB963C4385c0428b7173e71AAAb845bE2c7",
+  "payout": "0xD442a93cb0737172559175e1AB0811cd9531BC6d"
+ },
+ "txs": {
+  "poolLiquidity": "0xd0a8dfe92cfc5bc889cc4269f8e1a1896fd5cd7c5fdabf7c1e55d46aab3b9a43",
+  "issueIvy": "0x53351578be7220de1a13b385cd9ebfc8d0724a32ac555c683be567d5498b2092",
+  "setMandate": "0x50d7eeec32d988339b91dcf7290155d4dc1b823e5e76f3eebe57f4093e259560",
+  "declare": "0x2230e710c79d28733534237e672abd7d475ee756d38022da6584bee8f3de87bc",
+  "pay": "0xce64304e41c3ba8916dab9bad6ac269bbe08881df083fe9ae2e44551232b526d"
+ },
+ "payTxFrom": "0xf9f61c1d3325e2d4abb55dd9e0db84f7a0d914b0",
+ "decoded": {
+  "mandateExecuted": [
+   {
+    "holder": "0x907b01ed9adcb4a413872312eab85196e69ee81b",
+    "amount": "50000000",
+    "repaid": "0",
+    "reinvested": "30000000",
+    "saved": "20000000",
+    "residual": "0"
+   }
+  ],
+  "reinvested": [
+   {
+    "holder": "0x907b01ed9adcb4a413872312eab85196e69ee81b",
+    "cashIn": "30000000",
+    "sharesOut": "301416658293981714"
+   }
+  ],
+  "poolSwap": [
+   {
+    "trader": "0xfd0b23752f5aa4edb74cf6a7c950da5b645bffec",
+    "sharesIn": false,
+    "amountIn": "30000000",
+    "amountOut": "301416658293981714"
+   }
+  ]
+ },
+ "pool": {
+  "priceBefore": "100000000",
+  "priceAfter": "99560009",
+  "reserveSharesBefore": "1000000000000000000000",
+  "reserveCashBefore": "100000000000"
+ },
+ "ivySharesRaw": {
+  "before": "100000000000000000000",
+  "after": "100301416658293981714"
+ },
+ "savingsReceived": "20000000",
+ "ivyKusd": "0",
+ "finalState": 5,
+ "exDividendLive": {
+  "tx": "0xc9fcff378d06a39b4eb2e159d12e1ef93a0df414aeaf309725ba335f7c0be6d9",
+  "actionId": 1,
+  "amountPerShare": "500000",
+  "cashRemoved": "500000000",
+  "poolPriceAfter": "99500000",
+  "note": "KarryrPool ExDividend event, read from Base logs after the run"
+ }
+}
