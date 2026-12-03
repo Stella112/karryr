@@ -26,6 +26,8 @@ contract KarryrRegister is AbstractReactive {
     uint256 internal constant T_MINT = uint256(keccak256("BridgeMint(bytes32,address,uint256,uint256)"));
     uint256 internal constant T_ACK = uint256(keccak256("Ack(bytes32,uint256)"));
     uint256 internal constant T_DIV = uint256(keccak256("DividendDeclared(uint256,uint256,uint256,uint256)"));
+    uint256 internal constant T_SPLIT = uint256(keccak256("SplitDeclared(uint256,uint256,uint256,uint256)"));
+    uint256 internal constant T_SPLIT_ABORT = uint256(keccak256("SplitAborted(uint256)"));
     uint256 internal constant T_PAID = uint256(keccak256("Paid(uint256,address,uint256,uint256)"));
     uint256 internal constant T_DEPOSITED = uint256(keccak256("Deposited(address,uint256,uint256)"));
     uint256 internal constant T_WITHDRAWN = uint256(keccak256("Withdrawn(address,uint256,uint256)"));
@@ -37,6 +39,25 @@ contract KarryrRegister is AbstractReactive {
     /// @dev Pay-time command: pays up to MAX_ENTRIES_PER_CHAIN beneficiaries, each possibly running a mandate
     ///      (router swap + Aave repay). Sized generously; the destination Control pays for it.
     uint64 public constant PAY_GAS = 9_000_000;
+    /// @dev Split commands touch the stock and every split target (orders/alerts loops bounded at 50 each).
+    uint64 public constant SPLIT_GAS = 1_500_000;
+    uint64 public constant EXDIV_GAS = 400_000;
+    /// @dev Prepare (pause) is sent this long before the split's effective time; commit at the effective time.
+    uint256 public constant PREPARE_LEAD = 30;
+
+    // Split states (KARRYR Sync)
+    uint8 public constant S_DECLARED = 1;
+    uint8 public constant S_PREPARING = 2; // pause sent, waiting for both Acks
+    uint8 public constant S_PREPARED = 3; // both paused, waiting for the effective time
+    uint8 public constant S_COMMITTING = 4; // multiplier + rescale sent, waiting for both Acks (forward-only)
+    uint8 public constant S_RESUMING = 5; // resume sent only after every chain acked the commit
+    uint8 public constant S_DONE = 6;
+    uint8 public constant S_ABORTING = 7;
+    uint8 public constant S_ABORTED = 8;
+    uint8 public constant S_REJECTED = 9;
+    uint8 public constant STEP_PREPARE = 1;
+    uint8 public constant STEP_COMMIT = 2;
+    uint8 public constant STEP_RESUME = 3;
     uint256 public constant MAX_PER_TICK = 6;
     uint256 public constant SAFETY_MARGIN = 60;
     uint256 public constant MAX_HOLDERS_PER_CHAIN = 16;
@@ -126,6 +147,23 @@ contract KarryrRegister is AbstractReactive {
     uint8 public constant KIND_MINT = 1;
     uint8 public constant KIND_FUND = 2;
     uint8 public constant KIND_PAY = 3;
+    uint8 public constant KIND_SPLIT = 4;
+    uint8 public constant KIND_EXDIV = 5;
+
+    struct Split {
+        uint8 state;
+        uint8 acks;
+        uint64 num;
+        uint64 den;
+        uint64 effectiveTime;
+    }
+
+    mapping(uint256 => Split) public splits;
+    uint256 public activeSplit;
+    /// @dev Cumulative multiplier (1e18 = 1) as committed on every chain. Dividends are declared per display share
+    ///      and converted to per raw unit with it.
+    uint256 public multiplier = 1e18;
+    mapping(uint256 => bool) public exDivSent;
     uint256[] public payPending; // OPEN dividends waiting for payTime; paid by a Register command, no keeper
 
     // ---- custody (KARRYR Rights)
@@ -155,6 +193,12 @@ contract KarryrRegister is AbstractReactive {
     event CommandAcked(bytes32 indexed commandId, uint256 indexed chainId);
     event CronSet(bool on);
     event Resent(bytes32 indexed commandId, uint8 kind, uint256 chainId, uint64 gasLimit);
+    event SplitState(uint256 indexed actionId, uint8 state);
+    /// @dev ref = actionId << 8 | step (the Watchdog passes it back to resend)
+    event SplitRequested(uint256 indexed ref, bytes32 indexed commandId, uint256 chainId);
+    event SplitAbortRefused(uint256 indexed actionId, uint8 state);
+    event MultiplierCommitted(uint256 indexed actionId, uint256 multiplier);
+    event ExDividendRequested(uint256 indexed actionId, bytes32 indexed commandId, uint256 chainId);
 
     error UnknownLog();
     error NotWatchdog();
@@ -176,6 +220,8 @@ contract KarryrRegister is AbstractReactive {
         _subscribeChain(chainA_, a);
         _subscribeChain(chainB_, b);
         SYSTEM.subscribe(chainA_, issuer_, T_DIV, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        SYSTEM.subscribe(chainA_, issuer_, T_SPLIT, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        SYSTEM.subscribe(chainA_, issuer_, T_SPLIT_ABORT, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
     }
 
     function _subscribeChain(uint256 chainId, ChainCfg memory c) internal {
@@ -196,8 +242,11 @@ contract KarryrRegister is AbstractReactive {
             _onCron();
             return;
         }
-        if (log.chainId == chainA && log.contractAddress == issuer && log.topic0 == T_DIV) {
-            _onDeclared(log);
+        if (log.chainId == chainA && log.contractAddress == issuer) {
+            if (log.topic0 == T_DIV) _onDeclared(log);
+            else if (log.topic0 == T_SPLIT) _onSplitDeclared(log);
+            else if (log.topic0 == T_SPLIT_ABORT) _onSplitAborted(log.topic1);
+            else revert UnknownLog();
             return;
         }
         ChainCfg memory c = cfg[log.chainId];
@@ -396,8 +445,12 @@ contract KarryrRegister is AbstractReactive {
             emit DividendRejected(id, 2); // record time already passed on Lasna: snapshot would be incomplete
             return;
         }
+        if (activeSplit != 0) {
+            emit DividendRejected(id, 3); // a split is in progress: per-share amount would be ambiguous
+            return;
+        }
         Div storage d = divs[id];
-        d.amountPerShare = aps;
+        d.amountPerShare = aps * multiplier / 1e18; // per 1e18 raw units
         d.recordTime = rt;
         d.payTime = pt;
         d.state = ARMED;
@@ -638,6 +691,7 @@ contract KarryrRegister is AbstractReactive {
         if (acked[commandId]) return;
         acked[commandId] = true;
         emit CommandAcked(commandId, log.topic2);
+        if (activeSplit != 0) _onSplitAck(commandId);
         uint256 id = cmdAction[commandId];
         if (id == 0) return;
         Div storage d = divs[id];
@@ -693,8 +747,26 @@ contract KarryrRegister is AbstractReactive {
         }
         cursor = i;
 
+        // The cut has priority; the ex-dividend command (demo pool price drops by the dividend) goes out on a tick
+        // between the record time and the cut, or on the first tick after the cut. Never for a failed dividend.
         uint256 aid = armedId;
-        if (aid != 0 && block.timestamp >= divs[aid].recordTime + SAFETY_MARGIN) _cut(aid);
+        if (aid != 0 && block.timestamp >= divs[aid].recordTime + SAFETY_MARGIN) {
+            _cut(aid);
+        } else if (aid != 0 && block.timestamp >= divs[aid].recordTime && !exDivSent[aid]) {
+            _exDiv(aid);
+        } else if (aid == 0 && lastCutId != 0 && !exDivSent[lastCutId] && divs[lastCutId].state != FAILED) {
+            _exDiv(lastCutId);
+        }
+
+        uint256 sid = activeSplit;
+        if (sid != 0) {
+            Split storage sp = splits[sid];
+            if (sp.state == S_DECLARED && block.timestamp + PREPARE_LEAD >= sp.effectiveTime) {
+                _splitStep(sid, S_PREPARING, STEP_PREPARE);
+            } else if (sp.state == S_PREPARED && block.timestamp >= sp.effectiveTime) {
+                _splitStep(sid, S_COMMITTING, STEP_COMMIT);
+            }
+        }
 
         uint256 k;
         while (k < payPending.length) {
@@ -712,7 +784,7 @@ contract KarryrRegister is AbstractReactive {
     }
 
     function _syncCron() internal {
-        bool need = cursor < queue.length || armedId != 0 || payPending.length != 0;
+        bool need = cursor < queue.length || armedId != 0 || payPending.length != 0 || activeSplit != 0;
         if (need == cronOn) return;
         cronOn = need;
         if (need) SYSTEM.subscribe(block.chainid, CRON_EMITTER, CRON10, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
@@ -791,11 +863,158 @@ contract KarryrRegister is AbstractReactive {
             uint8 st = divs[id].state;
             if (acked[cmd] || (st != OPEN && st != PAYING)) return false;
             _sendPay(id, c, gasLimit);
+        } else if (kind == KIND_SPLIT) {
+            uint256 id = uint256(ref) >> 8;
+            uint8 step = uint8(uint256(ref));
+            cmd = splitCommandId(id, step, c);
+            if (acked[cmd] || id != activeSplit || step != _stepOf(splits[id].state)) return false;
+            _sendSplit(id, step, c, gasLimit);
+        } else if (kind == KIND_EXDIV) {
+            uint256 id = uint256(ref);
+            cmd = exDivCommandId(id, c);
+            if (acked[cmd] || !exDivSent[id]) return false;
+            _sendExDiv(id, gasLimit);
         } else {
             return false;
         }
         emit Resent(cmd, kind, c, gasLimit);
         return true;
+    }
+
+    function baseGas(uint8 kind) external pure returns (uint64) {
+        if (kind == KIND_MINT) return MINT_GAS;
+        if (kind == KIND_FUND) return FUND_GAS;
+        if (kind == KIND_PAY) return PAY_GAS;
+        if (kind == KIND_SPLIT) return SPLIT_GAS;
+        return EXDIV_GAS;
+    }
+
+    // ---------------------------------------------------------------- KARRYR Sync (splits)
+
+    function _onSplitDeclared(LogRecord calldata log) internal {
+        uint256 id = log.topic1;
+        if (splits[id].state != 0) return;
+        (uint256 num, uint256 den, uint256 eff) = abi.decode(log.data, (uint256, uint256, uint256));
+        uint8 lastState = divs[lastCutId].state;
+        if (activeSplit != 0 || armedId != 0 || lastState == FUNDING) {
+            splits[id].state = S_REJECTED; // one corporate action at a time
+            emit SplitState(id, S_REJECTED);
+            return;
+        }
+        splits[id] = Split(S_DECLARED, 0, uint64(num), uint64(den), uint64(eff));
+        activeSplit = id;
+        emit SplitState(id, S_DECLARED);
+        _syncCron();
+    }
+
+    function _onSplitAborted(uint256 id) internal {
+        if (id != activeSplit) return;
+        uint8 st = splits[id].state;
+        if (st == S_DECLARED) {
+            _splitEnd(id, S_ABORTED);
+        } else if (st == S_PREPARING || st == S_PREPARED) {
+            _splitStep(id, S_ABORTING, STEP_RESUME); // unpause, multiplier untouched
+        } else {
+            emit SplitAbortRefused(id, st); // forward-only after commit
+        }
+    }
+
+    function _onSplitAck(bytes32 cmd) internal {
+        uint256 id = activeSplit;
+        Split storage sp = splits[id];
+        uint8 step = _stepOf(sp.state);
+        if (step == 0) return;
+        if (cmd != splitCommandId(id, step, chainA) && cmd != splitCommandId(id, step, chainB)) return;
+        if (++sp.acks < 2) return;
+        sp.acks = 0;
+        if (sp.state == S_PREPARING) {
+            sp.state = S_PREPARED;
+            emit SplitState(id, S_PREPARED);
+        } else if (sp.state == S_COMMITTING) {
+            multiplier = multiplier * sp.num / sp.den;
+            emit MultiplierCommitted(id, multiplier);
+            _splitStep(id, S_RESUMING, STEP_RESUME); // every chain acked the commit: now resume
+        } else if (sp.state == S_RESUMING) {
+            _splitEnd(id, S_DONE);
+        } else if (sp.state == S_ABORTING) {
+            _splitEnd(id, S_ABORTED);
+        }
+    }
+
+    function _stepOf(uint8 st) internal pure returns (uint8) {
+        if (st == S_PREPARING) return STEP_PREPARE;
+        if (st == S_COMMITTING) return STEP_COMMIT;
+        if (st == S_RESUMING || st == S_ABORTING) return STEP_RESUME;
+        return 0;
+    }
+
+    function _splitStep(uint256 id, uint8 newState, uint8 step) internal {
+        splits[id].state = newState;
+        splits[id].acks = 0;
+        emit SplitState(id, newState);
+        _sendSplit(id, step, chainA, SPLIT_GAS);
+        _sendSplit(id, step, chainB, SPLIT_GAS);
+        emit SplitRequested(id << 8 | step, splitCommandId(id, step, chainA), chainA);
+        emit SplitRequested(id << 8 | step, splitCommandId(id, step, chainB), chainB);
+    }
+
+    function _splitEnd(uint256 id, uint8 st) internal {
+        splits[id].state = st;
+        activeSplit = 0;
+        emit SplitState(id, st);
+        _syncCron();
+    }
+
+    function _sendSplit(uint256 id, uint8 step, uint256 c, uint64 gasLimit) internal {
+        bytes32 cmd = splitCommandId(id, step, c);
+        bytes memory payload;
+        if (step == STEP_PREPARE) {
+            payload = abi.encodeWithSignature("splitPrepare(address,bytes32,uint256)", address(0), cmd, id);
+        } else if (step == STEP_COMMIT) {
+            payload = abi.encodeWithSignature(
+                "splitCommit(address,bytes32,uint256,uint256,uint256)",
+                address(0),
+                cmd,
+                id,
+                uint256(splits[id].num),
+                uint256(splits[id].den)
+            );
+        } else {
+            payload = abi.encodeWithSignature("splitResume(address,bytes32,uint256)", address(0), cmd, id);
+        }
+        SYSTEM.requestCallbackV_1_0(
+            ISystemContract.CallbackConfiguration_V_1_0({
+                chainId: c, recipient: cfg[c].control, gasLimit: gasLimit, payload: payload
+            })
+        );
+    }
+
+    function _exDiv(uint256 id) internal {
+        exDivSent[id] = true;
+        _sendExDiv(id, EXDIV_GAS);
+        emit ExDividendRequested(id, exDivCommandId(id, chainA), chainA);
+    }
+
+    function _sendExDiv(uint256 id, uint64 gasLimit) internal {
+        uint256 displayAps = divs[id].amountPerShare * 1e18 / multiplier;
+        SYSTEM.requestCallbackV_1_0(
+            ISystemContract.CallbackConfiguration_V_1_0({
+                chainId: chainA,
+                recipient: cfg[chainA].control,
+                gasLimit: gasLimit,
+                payload: abi.encodeWithSignature(
+                    "exDividend(address,bytes32,uint256,uint256)", address(0), exDivCommandId(id, chainA), id, displayAps
+                )
+            })
+        );
+    }
+
+    function splitCommandId(uint256 actionId, uint8 step, uint256 chainId) public pure returns (bytes32) {
+        return keccak256(abi.encode("SPLIT", actionId, step, chainId));
+    }
+
+    function exDivCommandId(uint256 actionId, uint256 chainId) public pure returns (bytes32) {
+        return keccak256(abi.encode("EXDIV", actionId, chainId));
     }
 
     function setWatchdog(address w) external {

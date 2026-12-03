@@ -87,7 +87,7 @@ contract Phase1Test is Harness {
     // ------------------------------------------------------------------ register
 
     function test_register_subscriptions() public view {
-        assertEq(sys.subCount(), 17); // 8 per chain + issuer, cron not yet
+        assertEq(sys.subCount(), 19); // 8 per chain + issuer (dividend, split, abort), cron not yet
         (,, uint256 t0,,,) = sys.subs(0);
         assertEq(t0, uint256(keccak256("Issued(address,uint256,uint256)")));
     }

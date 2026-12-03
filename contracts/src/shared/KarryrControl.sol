@@ -5,10 +5,19 @@ import {AbstractCallback} from "reactive-lib/base/AbstractCallback.sol";
 import {IPayable} from "reactive-lib/interfaces/IPayable.sol";
 import {KarryrBridge} from "./KarryrBridge.sol";
 import {KarryrPayout} from "./KarryrPayout.sol";
+import {KarryrStock} from "./KarryrStock.sol";
+import {ISplitTarget} from "../interfaces/ISplitTarget.sol";
+
+interface IExDividend {
+    function exDividendAdjust(uint256 actionId, uint256 amountPerShare) external;
+}
 
 /// @title KarryrControl — the single callback receiver per chain.
 /// @notice Every command carries a commandId; a repeated command is not re-executed but is acked again,
 ///         so a resend after a lost Ack still converges. A command whose target reverts is not acked.
+///         Splits (KARRYR Sync) run per action in a fixed order: prepare (pause) -> commit (multiplier + rescale every
+///         split target) -> resume. A step arriving out of order reverts (no Ack; the Register/Watchdog resend it
+///         later), and once resumed a late prepare or commit can never re-pause or re-scale the chain.
 contract KarryrControl is AbstractCallback {
     address public immutable owner;
     KarryrBridge public bridge;
@@ -16,10 +25,21 @@ contract KarryrControl is AbstractCallback {
 
     mapping(bytes32 => bool) public executed;
 
+    // ---- KARRYR Sync
+    KarryrStock public stock;
+    address[] public splitTargets; // lending (+ pool, orders, alerts on Base)
+    IExDividend public exDivPool; // demo pool (Base); zero elsewhere
+    bool public splitTargetsSet;
+    mapping(uint256 => uint8) public splitStep; // 0 none, 1 prepared, 2 committed, 3 resumed
+    uint8 public constant STEP_PREPARED = 1;
+    uint8 public constant STEP_COMMITTED = 2;
+    uint8 public constant STEP_RESUMED = 3;
+
     event Ack(bytes32 indexed commandId, uint256 indexed chainId);
 
     error NotOwner();
     error AlreadySet();
+    error StepOrder(uint256 actionId, uint8 step);
 
     constructor(address proxy, address register) payable AbstractCallback(IPayable(payable(proxy)), register) {
         owner = msg.sender;
@@ -68,6 +88,85 @@ contract KarryrControl is AbstractCallback {
             payout.payAll(actionId);
         }
         emit Ack(commandId, block.chainid);
+    }
+
+    function setSplitTargets(KarryrStock stock_, address[] calldata targets, IExDividend pool_) external {
+        if (msg.sender != owner) revert NotOwner();
+        if (splitTargetsSet) revert AlreadySet();
+        splitTargetsSet = true;
+        stock = stock_;
+        splitTargets = targets;
+        exDivPool = pool_;
+    }
+
+    function splitTargetCount() external view returns (uint256) {
+        return splitTargets.length;
+    }
+
+    function splitPrepare(address rvm, bytes32 commandId, uint256 actionId)
+        external
+        onlyServiceProvider
+        onlyCallbackSender(rvm)
+    {
+        if (!executed[commandId]) {
+            executed[commandId] = true;
+            if (splitStep[actionId] != 0) revert StepOrder(actionId, splitStep[actionId]);
+            splitStep[actionId] = STEP_PREPARED;
+            _pauseAll(rvm, uint64(actionId), true);
+        }
+        emit Ack(commandId, block.chainid);
+    }
+
+    function splitCommit(address rvm, bytes32 commandId, uint256 actionId, uint256 num, uint256 den)
+        external
+        onlyServiceProvider
+        onlyCallbackSender(rvm)
+    {
+        if (!executed[commandId]) {
+            executed[commandId] = true;
+            if (splitStep[actionId] != STEP_PREPARED) revert StepOrder(actionId, splitStep[actionId]);
+            splitStep[actionId] = STEP_COMMITTED;
+            uint64 epoch = uint64(actionId);
+            stock.setMultiplier(rvm, stock.multiplier() * num / den, epoch);
+            for (uint256 i; i < splitTargets.length; i++) {
+                ISplitTarget(splitTargets[i]).applySplit(epoch, num, den);
+            }
+        }
+        emit Ack(commandId, block.chainid);
+    }
+
+    /// @notice Also the abort path: allowed from "none" or "prepared" (abort) and from "committed" (normal resume).
+    function splitResume(address rvm, bytes32 commandId, uint256 actionId)
+        external
+        onlyServiceProvider
+        onlyCallbackSender(rvm)
+    {
+        if (!executed[commandId]) {
+            executed[commandId] = true;
+            if (splitStep[actionId] == STEP_RESUMED) revert StepOrder(actionId, STEP_RESUMED);
+            splitStep[actionId] = STEP_RESUMED;
+            _pauseAll(rvm, uint64(actionId), false);
+        }
+        emit Ack(commandId, block.chainid);
+    }
+
+    function exDividend(address rvm, bytes32 commandId, uint256 actionId, uint256 amountPerShare)
+        external
+        onlyServiceProvider
+        onlyCallbackSender(rvm)
+    {
+        if (!executed[commandId]) {
+            executed[commandId] = true;
+            if (address(exDivPool) != address(0)) exDivPool.exDividendAdjust(actionId, amountPerShare);
+        }
+        emit Ack(commandId, block.chainid);
+    }
+
+    function _pauseAll(address rvm, uint64 epoch, bool p) internal {
+        stock.setPaused(rvm, epoch, p);
+        for (uint256 i; i < splitTargets.length; i++) {
+            ISplitTarget(splitTargets[i]).setSplitPaused(epoch, p);
+        }
     }
 
     function coverDebt() external {

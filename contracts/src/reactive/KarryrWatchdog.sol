@@ -6,9 +6,7 @@ import {AbstractReactive} from "reactive-lib/base/AbstractReactive.sol";
 interface IRegisterResend {
     function resend(uint8 kind, bytes32 ref, uint256 chainId, uint64 gasLimit) external returns (bool);
     function acked(bytes32 commandId) external view returns (bool);
-    function MINT_GAS() external view returns (uint64);
-    function FUND_GAS() external view returns (uint64);
-    function PAY_GAS() external view returns (uint64);
+    function baseGas(uint8 kind) external view returns (uint64);
 }
 
 /// @title KarryrWatchdog — the second reactive contract: recovers commands whose callback never confirmed.
@@ -27,11 +25,15 @@ contract KarryrWatchdog is AbstractReactive {
     uint256 internal constant T_MINTREQ = uint256(keccak256("MintRequested(bytes32,bytes32,uint256)"));
     uint256 internal constant T_FUNDREQ = uint256(keccak256("FundRequested(uint256,bytes32,uint256)"));
     uint256 internal constant T_PAYREQ = uint256(keccak256("PayRequested(uint256,bytes32,uint256)"));
+    uint256 internal constant T_SPLITREQ = uint256(keccak256("SplitRequested(uint256,bytes32,uint256)"));
+    uint256 internal constant T_EXDIVREQ = uint256(keccak256("ExDividendRequested(uint256,bytes32,uint256)"));
     uint256 internal constant T_ACK = uint256(keccak256("Ack(bytes32,uint256)"));
 
     uint8 public constant KIND_MINT = 1;
     uint8 public constant KIND_FUND = 2;
     uint8 public constant KIND_PAY = 3;
+    uint8 public constant KIND_SPLIT = 4;
+    uint8 public constant KIND_EXDIV = 5;
     uint256 public constant ACK_TIMEOUT = 90;
     uint8 public constant MAX_ATTEMPTS = 3;
     uint256 public constant MAX_PER_TICK = 8;
@@ -70,6 +72,8 @@ contract KarryrWatchdog is AbstractReactive {
         SYSTEM.subscribe(block.chainid, register_, T_MINTREQ, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(block.chainid, register_, T_FUNDREQ, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(block.chainid, register_, T_PAYREQ, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        SYSTEM.subscribe(block.chainid, register_, T_SPLITREQ, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        SYSTEM.subscribe(block.chainid, register_, T_EXDIVREQ, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(chainA, controlA, T_ACK, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(chainB, controlB, T_ACK, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
     }
@@ -84,6 +88,8 @@ contract KarryrWatchdog is AbstractReactive {
             if (log.topic0 == T_MINTREQ) _track(bytes32(log.topic2), KIND_MINT, bytes32(log.topic1), chainId);
             else if (log.topic0 == T_FUNDREQ) _track(bytes32(log.topic2), KIND_FUND, bytes32(log.topic1), chainId);
             else if (log.topic0 == T_PAYREQ) _track(bytes32(log.topic2), KIND_PAY, bytes32(log.topic1), chainId);
+            else if (log.topic0 == T_SPLITREQ) _track(bytes32(log.topic2), KIND_SPLIT, bytes32(log.topic1), chainId);
+            else if (log.topic0 == T_EXDIVREQ) _track(bytes32(log.topic2), KIND_EXDIV, bytes32(log.topic1), chainId);
             else revert UnknownLog();
         } else {
             revert UnknownLog();
@@ -158,7 +164,7 @@ contract KarryrWatchdog is AbstractReactive {
     }
 
     function _gasFor(uint8 kind, uint8 attempt) internal view returns (uint64 g) {
-        uint64 base = kind == KIND_MINT ? register.MINT_GAS() : kind == KIND_FUND ? register.FUND_GAS() : register.PAY_GAS();
+        uint64 base = register.baseGas(kind);
         g = base * (attempt + 1) / 2; // attempt 1: 1x, 2: 1.5x, 3: 2x
         if (g > MAX_GAS) g = MAX_GAS;
     }
