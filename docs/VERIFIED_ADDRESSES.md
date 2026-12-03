@@ -66,7 +66,36 @@ Emitter `0x0000000000000000000000000000000000fffFfF` (LEGACY_SYSTEM_ADDR), 22151
 Both Controls' `_CALLBACK_SENDER` read back = Register ✅. Register funded via depositTo (tx 0xda2578109b296ca89dea2832648991ed3be67dbfad2b63290cb2a000a02a79b2), debt 0.
 Unused: two orphaned KarryrControl deploys on each of Base/Unichain from failed script runs (deployer nonces 7–8 Base, 1–2 Unichain); not referenced anywhere.
 
-### Phase 6 v6 — CURRENT (2026-12-03) — full record in `evidence/deploy-phase6.json`
+### Phase 7 v7 — CURRENT (2026-12-03) — full record in `evidence/deploy-phase7.json`
+| Contract | Chain | Address |
+|---|---|---|
+| KarryrRegister (Rights adapters) | Lasna | 0x37DeA27621f845f4e88807466CB66ad0B881B1bF |
+| KarryrWatchdog | Lasna | 0x647b648e5c05fD4cA1E5BA3BD27248B553d6f462 |
+| KarryrIssuer | Base Sepolia | 0x69f01E6aBC7a99815819c62B954fE4F63521543f |
+| KarryrMandates | Base Sepolia | 0x1A4D4e4ff38cCbA7717e484D5c8811E4c263eA08 |
+| KarryrUsdRouter (DEMO 1:1) | Base Sepolia | 0x441B2831e9fc5A70fe2a573d776cE322bF7186e1 |
+| KarryrPool (DEMO) | Base Sepolia | 0x0CE49eacc89F06fB4473E94583310B3E501F9Dc9 |
+| KarryrOrders (DEMO) | Base Sepolia | 0x23eCABf80067e3181898eF463f8b29191A7288aA |
+| KarryrAlerts (DEMO) | Base Sepolia | 0xE0EcE1d4254555DCc37c6191f496bDB1c707A11a |
+| NaiveLending (CONTROL market, not KARRYR) | Base Sepolia | 0x2aEdb2e6032B4d8d0F1A6746a6460FcC293c498e |
+| KarryrVesting | Base Sepolia | 0x929559e68C40ECc016BB6Da9F020809fCE066A7e |
+| KarryrClaimLink | Base Sepolia | 0xE416556529b04334ECF4Bd56A424f0b7d93784d7 |
+| KarryrVault (vkAAPL) | Base Sepolia | 0x8ac7d819B7a7835E4Eb9b8d6d18E2BA37B75B779 |
+| KarryrControl | Base Sepolia | 0xb8ceB216f7b2ebBF448AfcB88bA957A8399f96e7 |
+| KarryrStock (kAAPL) | Base Sepolia | 0x89DF0677426ea1A879e5bb11D4DEbA4ce80b8116 |
+| KarryrBridge | Base Sepolia | 0x32a7C69f9852AaBe6Dc4e15c62AF2f943fddd63b |
+| kUSD | Base Sepolia | 0xC6a4Ba3378C0E312713FbD36b6cc316D5DA91599 |
+| KarryrPayout | Base Sepolia | 0xf4399d80F6452549d1DC208E0319fFCb63fc4399 |
+| KarryrLending | Base Sepolia | 0x2af67D2B6c40Ce3a7D3f66c254B0015DAba370d4 |
+| KarryrControl | Unichain Sepolia | 0x11498b6424c9681D46AE562d9C0c49d0F7456E58 |
+| KarryrStock (kAAPL) | Unichain Sepolia | 0xad9a0242e543978AEEB707dCA7003ae5090dFB36 |
+| KarryrBridge | Unichain Sepolia | 0x8A7a9fDb83b73191506b2b8685C22310c89c39dd |
+| kUSD | Unichain Sepolia | 0x3A528E87C86E2302D309A75A75571471Cd2D39C1 |
+| KarryrPayout | Unichain Sepolia | 0x8C3c08fEa67e2eC7d5De668F1275E4D8ce51c376 |
+| KarryrLending | Unichain Sepolia | 0x27b00F7Ce79ac571Ec89A30645fdc5C86D0C876D |
+All 25 verified with `cast code` (Register 23,340 B). `Register.isCustodian(84532, adapter)` read back true for vesting, claim link and vault (addCustodian txs 0xe33a8a76ddf995b7600c52e878d72b5078540aed13b7eab4f112c7b542438812, 0x798d678b180a1cd2d2e86b81d4e342a65ec73eaeef3a57e5b12cc956c380f063, 0xbf609942bb5c3e3961d33569d2e9b2af133ada0494615bcbe9eecbfdee781f23).
+
+### Phase 6 v6 — superseded (2026-12-03) — full record in `evidence/deploy-phase6.json`
 | Contract | Chain | Address |
 |---|---|---|
 | KarryrRegister (KARRYR Sync) | Lasna | 0xDCA8ACcA65138Fdf245b7b516bd52Aa67B2bF9b3 |
