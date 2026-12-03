@@ -66,6 +66,14 @@ Emitter `0x0000000000000000000000000000000000fffFfF` (LEGACY_SYSTEM_ADDR), 22151
 Both Controls' `_CALLBACK_SENDER` read back = Register ✅. Register funded via depositTo (tx 0xda2578109b296ca89dea2832648991ed3be67dbfad2b63290cb2a000a02a79b2), debt 0.
 Unused: two orphaned KarryrControl deploys on each of Base/Unichain from failed script runs (deployer nonces 7–8 Base, 1–2 Unichain); not referenced anywhere.
 
+### P2 rate swap (2026-12-04) — `evidence/deploy-phase9.json`
+| Contract | Chain | Address |
+|---|---|---|
+| KarryrRateSwap (ERC-721 positions kRATE) | Base Sepolia | 0xF7C50152de168d4fc03769045F5D51De2fe16646 |
+| KarryrRateAgent (calculation agent) | Lasna | 0xF3D5859526139ad60a4B4d8cdAca060dC2E735E4 |
+Both verified live (deploy txs in the json; the agent's callbacks were accepted by the swap). Uses the v8 kUSD for margin.
+Aave `ReserveDataUpdated(address,uint256,uint256,uint256,uint256,uint256)` topic0 0x804c9b84…897a verified on the Base Sepolia pool (USDC reserve, topic1 = reserve address, roughly every 40–80 s on 2026-12-03).
+
 ### Phase 8 v8 — CURRENT (2026-12-03) — full record in `evidence/deploy-phase8.json`
 | Contract | Chain | Address |
 |---|---|---|
