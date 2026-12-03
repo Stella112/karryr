@@ -66,7 +66,33 @@ Emitter `0x0000000000000000000000000000000000fffFfF` (LEGACY_SYSTEM_ADDR), 22151
 Both Controls' `_CALLBACK_SENDER` read back = Register ✅. Register funded via depositTo (tx 0xda2578109b296ca89dea2832648991ed3be67dbfad2b63290cb2a000a02a79b2), debt 0.
 Unused: two orphaned KarryrControl deploys on each of Base/Unichain from failed script runs (deployer nonces 7–8 Base, 1–2 Unichain); not referenced anywhere.
 
-### Phase 5 v5 — CURRENT (2026-12-03) — full record in `evidence/deploy-phase5.json`
+### Phase 6 v6 — CURRENT (2026-12-03) — full record in `evidence/deploy-phase6.json`
+| Contract | Chain | Address |
+|---|---|---|
+| KarryrRegister (KARRYR Sync) | Lasna | 0xDCA8ACcA65138Fdf245b7b516bd52Aa67B2bF9b3 |
+| KarryrWatchdog | Lasna | 0xf72112C5A6DE7Ed3ab77159e23f8eA7A7B560316 |
+| KarryrIssuer (abortSplit) | Base Sepolia | 0x60995448d990A0E0B36b10558eb7C9F473cDdfFd |
+| KarryrMandates | Base Sepolia | 0x141903F078eaACcb5f6266851F483160f984343c |
+| KarryrUsdRouter (DEMO 1:1) | Base Sepolia | 0xA47Bab8889bB95798351B6ac23bBC78747A19D5D |
+| KarryrPool (DEMO) | Base Sepolia | 0x0BE988da0823cA9221Fa17622Be558454a20834f |
+| KarryrOrders (DEMO) | Base Sepolia | 0xD766ef1C64C2C1CF9A62002459d6da8DD0eCCA19 |
+| KarryrAlerts (DEMO) | Base Sepolia | 0x309469CaFB5d919a119B63d70fB6e6b1A7664899 |
+| NaiveLending (CONTROL market, not KARRYR) | Base Sepolia | 0xE8aB1ec0a6ea6350c41Dd1aE194Ced4d0cADa56c |
+| KarryrControl | Base Sepolia | 0x48347d6261d20501502B68A3D28A2631F80b8D66 |
+| KarryrStock (kAAPL) | Base Sepolia | 0x8aFdE307337Dc1b9bEbb1377Fc0A77b0E354693d |
+| KarryrBridge | Base Sepolia | 0x13687c4D333b79C35b77668aBa932FFC4A0453b4 |
+| kUSD | Base Sepolia | 0x1f196eC043a2aE5859A363FbA16d59AdCC0F894A |
+| KarryrPayout | Base Sepolia | 0x7A0640c97Fb9bAB8686ad47220Cbc60360904387 |
+| KarryrLending | Base Sepolia | 0x22903A74d5e4eaDF99c4B1F62e8b63Bd32e27deE |
+| KarryrControl | Unichain Sepolia | 0xa2AF352587501B866be923cb693aC3938B48b318 |
+| KarryrStock (kAAPL) | Unichain Sepolia | 0x51a67C51Be40022A484c9C1DD7EFe2cAa62F5Bb7 |
+| KarryrBridge | Unichain Sepolia | 0xCC1bF560103AF20f8bAAdc35945Ac44f02868947 |
+| kUSD | Unichain Sepolia | 0x4399daA88e067f68fcb87e968D9F2EF7187BaF9d |
+| KarryrPayout | Unichain Sepolia | 0x303f9645B1daCfE3A1Ea29BFbB3997c032759799 |
+| KarryrLending | Unichain Sepolia | 0x2858579283fC1B9014A4d794c8719a123326FC60 |
+All 22 verified with `cast code` (Register 23,403 B, Watchdog 5,960 B). Wiring read back: Base Control splitTargetCount = 4 (lending, pool, orders, alerts), exDivPool = pool; Unichain Control splitTargetCount = 1 (lending); Register.watchdog = Watchdog.
+
+### Phase 5 v5 — superseded (2026-12-03) — full record in `evidence/deploy-phase5.json`
 | Contract | Chain | Address |
 |---|---|---|
 | KarryrRegister (resend for Watchdog) | Lasna | 0x6D92071a415BCA42433b771D495724880e899815 |
