@@ -66,6 +66,14 @@ Emitter `0x0000000000000000000000000000000000fffFfF` (LEGACY_SYSTEM_ADDR), 22151
 Both Controls' `_CALLBACK_SENDER` read back = Register ✅. Register funded via depositTo (tx 0xda2578109b296ca89dea2832648991ed3be67dbfad2b63290cb2a000a02a79b2), debt 0.
 Unused: two orphaned KarryrControl deploys on each of Base/Unichain from failed script runs (deployer nonces 7–8 Base, 1–2 Unichain); not referenced anywhere.
 
+### P2 netting (2026-12-04) — `evidence/deploy-phase9-netting.json`
+| Contract | Chain | Address |
+|---|---|---|
+| KarryrCashNet (float 1,000 kUSD) | Base Sepolia | 0xb6246DD357bd9961997F3C561536fFC27FA16502 |
+| KarryrCashNet (float 1,000 kUSD) | Unichain Sepolia | 0xaA23dC032d3355f74C84a779Ad4C3867f70F4fD2 |
+| KarryrNetAgent | Lasna | 0xf79D9ef0E0a481EEC5595f05DDaB7cdB32815a6E |
+Verified live: the agent's settle callbacks were accepted on both chains (BatchSettled). Uses the v8 kUSD on each chain.
+
 ### P2 rate swap (2026-12-04) — `evidence/deploy-phase9.json`
 | Contract | Chain | Address |
 |---|---|---|
