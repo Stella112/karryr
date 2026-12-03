@@ -66,7 +66,30 @@ Emitter `0x0000000000000000000000000000000000fffFfF` (LEGACY_SYSTEM_ADDR), 22151
 Both Controls' `_CALLBACK_SENDER` read back = Register ✅. Register funded via depositTo (tx 0xda2578109b296ca89dea2832648991ed3be67dbfad2b63290cb2a000a02a79b2), debt 0.
 Unused: two orphaned KarryrControl deploys on each of Base/Unichain from failed script runs (deployer nonces 7–8 Base, 1–2 Unichain); not referenced anywhere.
 
-### Phase 4 v4 — CURRENT (2026-12-03) — full record in `evidence/deploy-phase4.json`
+### Phase 5 v5 — CURRENT (2026-12-03) — full record in `evidence/deploy-phase5.json`
+| Contract | Chain | Address |
+|---|---|---|
+| KarryrRegister (resend for Watchdog) | Lasna | 0x6D92071a415BCA42433b771D495724880e899815 |
+| KarryrWatchdog | Lasna | 0xCE9fCCF3FADB08b0d5D83Cf3AF7c6a71DC52CC78 |
+| KarryrIssuer | Base Sepolia | 0x6A74827eAEF1d08b0c9F83375B7c92C0d7D51B7A |
+| KarryrMandates | Base Sepolia | 0xe7A77e66e51198b254A5339e2367170CD919E9Cb |
+| KarryrUsdRouter (DEMO 1:1) | Base Sepolia | 0x93F7108681d330Afb1C78E85ba4B6BC57e7522Aa |
+| KarryrControl | Base Sepolia | 0x706dbE55F358B48Dfad1fdE470b44F96a2C1505b |
+| KarryrStock (kAAPL) | Base Sepolia | 0xaDd44518F76a58D84Af9d4811d803b4021715186 |
+| KarryrBridge | Base Sepolia | 0xb2A967CFA2d39f9457B9Db590E1843dc5B183b2b |
+| kUSD | Base Sepolia | 0x00Cff1038eC1A5BB702dEb622FdFb3ba86B5E91F |
+| KarryrPayout | Base Sepolia | 0xaA23dC032d3355f74C84a779Ad4C3867f70F4fD2 |
+| KarryrLending | Base Sepolia | 0xfEDBC90a6281Afd3093508Ae21DA56D2Ce138b8D |
+| KarryrControl | Unichain Sepolia | 0xFd0e840E5dcA60c54B3815a35c50e40ec3eEE8b9 |
+| KarryrStock (kAAPL) | Unichain Sepolia | 0x2a20208a2A60dfD310b2A6A4eA025BA270b071f1 |
+| KarryrBridge | Unichain Sepolia | 0x378f01F6a7B02001FCf00308C88B4575C93E343a |
+| kUSD | Unichain Sepolia | 0x1c8735Fbe17a731ae0Ed7076e30ab1E88d09E379 |
+| KarryrPayout | Unichain Sepolia | 0x9683F7a2671aa27a8391B799183B0D5B3aB92221 |
+| KarryrLending | Unichain Sepolia | 0x37c627170ce5e188A2B5f28BF1Bca9927dB7eBd6 |
+Verified with `cast code`: Register 18,667 B, Watchdog 5,348 B, others as in v4. `Register.watchdog()` read back = Watchdog. Base Payout deployed with an EMPTY reserve on purpose (RESERVE_BASE=0) for the watchdog gate; topped up during the run.
+Lasna facts now VERIFIED live (Phase 5 run): a reactive contract can subscribe to another Lasna contract's events (chainId = Lasna, Watchdog `Tracked` logs); a reactive contract called from another reactive contract's react() can call `requestCallbackV_1_0` and the callback is delivered (Register `Resent` -> Base Funded).
+
+### Phase 4 v4 — superseded (2026-12-03) — full record in `evidence/deploy-phase4.json`
 | Contract | Chain | Address |
 |---|---|---|
 | KarryrRegister (pay-time command, PAY_GAS 9M) | Lasna | 0xff5C507350BC0c4996D4c57219BCEBdc4aeB22C1 |
