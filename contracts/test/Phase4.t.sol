@@ -8,6 +8,8 @@ import {KarryrPayout, IMandates} from "../src/shared/KarryrPayout.sol";
 import {KarryrMandates} from "../src/base/KarryrMandates.sol";
 import {KarryrUsdRouter} from "../src/base/KarryrUsdRouter.sol";
 import {IAavePool} from "../src/interfaces/IAavePool.sol";
+import {IReinvestPool} from "../src/base/KarryrMandates.sol";
+import {KarryrPool} from "../src/base/KarryrPool.sol";
 
 /// Minimal stand-in for Aave v3 IPool.repay (variable debt only): repays min(debt, amount), pulls exactly that,
 /// reverts with no debt (Aave: NO_DEBT_OF_SELECTED_TYPE). Live behaviour is checked against the real pool.
@@ -46,6 +48,7 @@ contract Phase4Test is Harness {
     MockAavePool pool;
     KarryrUsdRouter router;
     KarryrMandates mandates;
+    KarryrPool kpool; // demo kAAPL/kUSD pool for reinvest (Phase 8)
     address savings = makeAddr("savings");
     address carol = makeAddr("carol");
 
@@ -55,10 +58,22 @@ contract Phase4Test is Harness {
         usdc = new KUSD();
         pool = new MockAavePool();
         router = new KarryrUsdRouter(IERC20(address(a.cash)), IERC20(address(usdc)));
-        mandates = new KarryrMandates(IERC20(address(a.cash)), IERC20(address(usdc)), IAavePool(address(pool)), router);
+        kpool = new KarryrPool(a.stock, IERC20(address(a.cash)));
+        mandates = new KarryrMandates(
+            IERC20(address(a.cash)), IERC20(address(usdc)), IAavePool(address(pool)), router, IReinvestPool(address(kpool))
+        );
         mandates.setPayout(address(a.payout));
         a.payout.setMandates(IMandates(address(mandates)));
         usdc.mint(address(router), 100_000e6);
+        // pool liquidity: 1000 kAAPL + 100,000 kUSD ($100/share); the test contract is the LP
+        _issue(address(this), 1000e18);
+        vm.chainId(BASE);
+        a.cash.mint(address(this), 100_000e6);
+        a.stock.approve(address(kpool), type(uint256).max);
+        a.cash.approve(address(kpool), type(uint256).max);
+        vm.recordLogs();
+        kpool.addLiquidity(1000e18, 100_000e6);
+        _relay(vm.getRecordedLogs());
     }
 
     function _declare(uint256 rtIn) internal returns (uint256 id, uint256 rt, uint256 pt) {
@@ -106,8 +121,7 @@ contract Phase4Test is Harness {
         vm.startPrank(alice);
         vm.expectRevert(KarryrMandates.BadSplit.selector);
         mandates.setMandate(8000, 0, 1000, savings);
-        vm.expectRevert(KarryrMandates.ReinvestNotAvailable.selector);
-        mandates.setMandate(8000, 2000, 0, address(0));
+        mandates.setMandate(8000, 2000, 0, address(0)); // reinvest is available from Phase 8
         vm.expectRevert(KarryrMandates.NoSavingsAddress.selector);
         mandates.setMandate(8000, 0, 2000, address(0));
         mandates.setMandate(10_000, 0, 0, address(0));
@@ -276,7 +290,7 @@ contract Phase4Test is Harness {
 
     function test_gas_payAllSixteenMandatesUnderPayGas() public {
         _issue(alice, 1000e18);
-        for (uint256 i; i < 15; i++) {
+        for (uint256 i; i < 13; i++) {
             address u = address(uint160(0x3000 + i));
             vm.chainId(BASE);
             vm.recordLogs();
@@ -298,9 +312,84 @@ contract Phase4Test is Harness {
         uint256 g = gasleft();
         a.payout.payAll(id);
         uint256 used = g - gasleft();
-        emit log_named_uint("payAll gas, 16 mandated holders (mock Aave)", used);
+        emit log_named_uint("payAll gas, 14 mandated holders + LP + pool = 16 holders (mock Aave)", used);
         assertTrue(a.payout.isPaid(id, address(uint160(0x3000))), "payAll actually paid");
-        assertEq(pool.debt(alice), 1000e6 - 340e6, "alice 850 shares -> 425 kUSD -> 340 repaid");
+        assertEq(pool.debt(alice), 1000e6 - 348e6, "alice 870 shares -> 435 kUSD -> 348 repaid");
         assertLt(used, reg.PAY_GAS() - PROXY_OVERHEAD);
+    }
+
+    // ================================================================== Phase 8: mandate options
+
+    function _mandate3(address who, uint16 repay, uint16 reinvest, uint16 save, address to) internal {
+        vm.chainId(BASE);
+        vm.prank(who);
+        mandates.setMandate(repay, reinvest, save, to);
+    }
+
+    function test_p8_reinvestAndSavings_oneCycle() public {
+        _issue(alice, 100e18); // 50 kUSD
+        _mandate3(alice, 0, 6000, 4000, savings); // 60% reinvest, 40% savings
+        uint256 sharesBefore = a.stock.balanceOf(alice);
+        uint256 expectedOut = kpool.reserveShares() * 30e6 / (kpool.reserveCash() + 30e6);
+        uint256 id = _cycle();
+        assertEq(a.cash.balanceOf(savings), 20e6, "40% to savings");
+        assertEq(a.stock.balanceOf(alice) - sharesBefore, expectedOut, "30 kUSD bought kAAPL from the pool");
+        assertEq(a.cash.balanceOf(alice), 0);
+        assertEq(a.cash.balanceOf(address(mandates)), 0);
+        assertEq(a.stock.balanceOf(address(mandates)), 0, "no shares stuck in Mandates");
+        assertEq(_state(id), reg.CLOSED());
+    }
+
+    function test_p8_allThreeOptions_exactSplit() public {
+        _issue(alice, 100e18); // 50 kUSD
+        pool.setDebt(alice, 1000e6);
+        _mandate3(alice, 5000, 3000, 2000, savings);
+        _cycle();
+        assertEq(1000e6 - pool.debt(alice), 25e6, "50% repays Aave");
+        assertEq(a.cash.balanceOf(savings), 10e6, "20% savings");
+        assertGt(a.stock.balanceOf(alice), 100e18, "30% reinvested into kAAPL");
+    }
+
+    function test_p8_reinvestedSharesCountForTheNextDividend() public {
+        _issue(alice, 100e18);
+        _mandate3(alice, 0, 10_000, 0, address(0));
+        _cycle();
+        uint256 sharesAfter1 = a.stock.rawBalanceOf(alice);
+        assertGt(sharesAfter1, 100e18);
+        uint256 id2 = _cycle();
+        assertEq(a.payout.entitlement(id2, alice), sharesAfter1 * 500_000 / 1e18, "next record date sees the reinvested shares");
+    }
+
+    function test_p8_reinvestFailsWhenPoolEmpty_fallsBackToWallet() public {
+        // drain the pool's cash side so a swap returns nothing useful: remove liquidity by swapping all shares in
+        _issue(alice, 100e18);
+        _mandate3(alice, 0, 10_000, 0, address(0));
+        vm.chainId(BASE);
+        KarryrPool empty = new KarryrPool(a.stock, IERC20(address(a.cash)));
+        KarryrMandates m2 = new KarryrMandates(
+            IERC20(address(a.cash)), IERC20(address(usdc)), IAavePool(address(pool)), router, IReinvestPool(address(empty))
+        );
+        // m2 has no payout wiring; exercise the leg directly: an empty pool makes the swap revert (division by zero)
+        vm.prank(address(m2));
+        vm.expectRevert();
+        m2.reinvestLeg(alice, 1e6);
+        // through the live payout path the fallback is covered by the paused-pool test below
+    }
+
+    function test_p8_reinvestDuringPausedPool_fallsBackToWallet() public {
+        kpool.setControl(address(this));
+        _issue(alice, 100e18);
+        _mandate3(alice, 0, 7000, 3000, savings);
+        (uint256 id, uint256 rt, uint256 pt) = _declare(20);
+        vm.warp(rt + 60);
+        _tick();
+        vm.chainId(BASE);
+        kpool.setSplitPaused(1, true); // e.g. a split in progress
+        vm.warp(pt + 60);
+        _tick();
+        assertEq(a.cash.balanceOf(alice), 35e6, "reinvest share returned to the wallet");
+        assertEq(a.cash.balanceOf(savings), 15e6);
+        assertEq(a.stock.rawBalanceOf(alice), 100e18, "no shares bought");
+        assertEq(_state(id), reg.CLOSED());
     }
 }

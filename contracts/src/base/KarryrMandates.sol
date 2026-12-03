@@ -6,16 +6,23 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {IAavePool} from "../interfaces/IAavePool.sol";
 import {KarryrUsdRouter} from "./KarryrUsdRouter.sol";
 
+interface IReinvestPool {
+    function stock() external view returns (IERC20);
+    function swapCashForShares(uint256 cashIn, uint256 minShares) external returns (uint256);
+}
+
 /// @title KarryrMandates — standing instructions for a holder's dividends (Base Sepolia).
 /// @notice setMandate(repayBps, reinvestBps, savingsBps, savingsTo), sum = 10,000. When KarryrPayout pays a
 ///         mandated holder it hands the cash here and calls execute():
 ///           - repay: kUSD → Aave test USDC through the pre-funded router, then IPool.repay(usdc, amt, 2, holder);
 ///             if Aave repays less than asked (debt smaller), the leftover USDC goes to the holder;
-///           - reinvest: reserved for Phase 8 (KarryrPool) — rejected at setMandate until then;
+///           - reinvest: buy kAAPL from the demo KarryrPool with that share and send it to the holder;
 ///           - savings: kUSD sent to savingsTo.
 ///         Each bucket is floor(amount × bps / 10,000); the rounding residual goes to the holder's wallet and is
 ///         reported in MandateExecuted. If the repay leg fails (no debt, router float short, Aave paused) the whole
-///         leg is rolled back and its kUSD goes to the holder's wallet (MandateRepayFailed). execute never reverts
+///         leg is rolled back and its kUSD goes to the holder's wallet (MandateRepayFailed); likewise a failed
+///         reinvest (pool paused during a split, no liquidity) sends that kUSD to the wallet (MandateReinvestFailed).
+///         The reinvest swap takes the pool price with no minimum (DEMO pool, single LP). execute never reverts
 ///         on a holder's account, so one holder cannot block a batch payout.
 contract KarryrMandates {
     using SafeERC20 for IERC20;
@@ -35,6 +42,7 @@ contract KarryrMandates {
     IERC20 public immutable usdc;
     IAavePool public immutable pool;
     KarryrUsdRouter public immutable router;
+    IReinvestPool public immutable reinvestPool;
     address public immutable owner;
     address public payout;
 
@@ -52,20 +60,22 @@ contract KarryrMandates {
         uint256 residual
     );
     event MandateRepayFailed(uint256 indexed actionId, address indexed holder, uint256 amount, bytes reason);
+    event MandateReinvestFailed(uint256 indexed actionId, address indexed holder, uint256 amount, bytes reason);
+    event Reinvested(uint256 indexed actionId, address indexed holder, uint256 cashIn, uint256 sharesOut);
 
     error BadSplit();
-    error ReinvestNotAvailable();
     error NoSavingsAddress();
     error NotPayout();
     error NotOwner();
     error AlreadySet();
     error OnlySelf();
 
-    constructor(IERC20 kusd_, IERC20 usdc_, IAavePool pool_, KarryrUsdRouter router_) {
+    constructor(IERC20 kusd_, IERC20 usdc_, IAavePool pool_, KarryrUsdRouter router_, IReinvestPool reinvestPool_) {
         kusd = kusd_;
         usdc = usdc_;
         pool = pool_;
         router = router_;
+        reinvestPool = reinvestPool_;
         owner = msg.sender;
     }
 
@@ -77,7 +87,6 @@ contract KarryrMandates {
 
     function setMandate(uint16 repayBps, uint16 reinvestBps, uint16 savingsBps, address savingsTo) external {
         if (uint256(repayBps) + reinvestBps + savingsBps != BPS) revert BadSplit();
-        if (reinvestBps != 0) revert ReinvestNotAvailable();
         if (savingsBps != 0 && savingsTo == address(0)) revert NoSavingsAddress();
         mandates[msg.sender] = Mandate(repayBps, reinvestBps, savingsBps, savingsTo, true);
         emit MandateSet(msg.sender, repayBps, reinvestBps, savingsBps, savingsTo);
@@ -97,8 +106,9 @@ contract KarryrMandates {
         if (msg.sender != payout) revert NotPayout();
         Mandate memory m = mandates[holder];
         uint256 repayAmt = amount * m.repayBps / BPS;
+        uint256 reinvestAmt = amount * m.reinvestBps / BPS;
         uint256 saveAmt = amount * m.savingsBps / BPS;
-        uint256 residual = amount - repayAmt - saveAmt;
+        uint256 residual = amount - repayAmt - reinvestAmt - saveAmt;
         uint256 toWallet = residual;
         uint256 repaid;
 
@@ -110,9 +120,27 @@ contract KarryrMandates {
                 emit MandateRepayFailed(actionId, holder, repayAmt, reason);
             }
         }
+        uint256 reinvested;
+        if (reinvestAmt > 0) {
+            try this.reinvestLeg(holder, reinvestAmt) returns (uint256 sharesOut) {
+                reinvested = reinvestAmt;
+                emit Reinvested(actionId, holder, reinvestAmt, sharesOut);
+            } catch (bytes memory reason) {
+                toWallet += reinvestAmt;
+                emit MandateReinvestFailed(actionId, holder, reinvestAmt, reason);
+            }
+        }
         if (saveAmt > 0) kusd.safeTransfer(m.savingsTo, saveAmt);
         if (toWallet > 0) kusd.safeTransfer(holder, toWallet);
-        emit MandateExecuted(actionId, holder, amount, repaid, 0, saveAmt, residual);
+        emit MandateExecuted(actionId, holder, amount, repaid, reinvested, saveAmt, residual);
+    }
+
+    /// @dev Buys kAAPL with `amt` kUSD from the demo pool and sends the shares to the holder. Self-call only.
+    function reinvestLeg(address holder, uint256 amt) external returns (uint256 sharesOut) {
+        if (msg.sender != address(this)) revert OnlySelf();
+        kusd.forceApprove(address(reinvestPool), amt);
+        sharesOut = reinvestPool.swapCashForShares(amt, 0);
+        reinvestPool.stock().safeTransfer(holder, sharesOut);
     }
 
     /// @dev External so a failure rolls back the whole leg (try/catch in execute). Callable only by this contract.
