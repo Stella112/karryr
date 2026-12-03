@@ -7,6 +7,10 @@ import {KarryrStock} from "./KarryrStock.sol";
 import {KarryrBridge} from "./KarryrBridge.sol";
 import {ICustody} from "../interfaces/ICustody.sol";
 
+interface IHeldCustodian {
+    function onHeldPaid(address held, uint256 actionId, uint256 amount) external;
+}
+
 interface IMandates {
     function isMandated(address holder) external view returns (bool);
     function execute(uint256 actionId, address holder, uint256 amount) external;
@@ -28,6 +32,10 @@ interface IMandates {
 ///         Entitlements are non-transferable records keyed by (actionId, beneficiary).
 ///         Paying a holder with a KarryrMandates mandate hands the cash to Mandates (Paid still names the holder).
 ///         payAll(actionId) is called by KarryrControl when KarryrRegister's pay-time command arrives: no keeper.
+///         KARRYR Claims: an entitlement is a non-transferable record keyed by (actionId, beneficiary) on this chain
+///         (claimOf adds the chainId). Selling shares after the record time does not change it.
+///         Held beneficiaries: a custodian (e.g. KarryrClaimLink) can register keyless addresses derived from
+///         (custodian, key); their payments go to that custodian, which holds them for the eventual owner.
 contract KarryrPayout {
     using SafeERC20 for IERC20;
 
@@ -68,11 +76,13 @@ contract KarryrPayout {
     mapping(uint256 => mapping(address => bool)) public isPaid;
     uint256 public earmarked; // unpaid amounts across all open actions
     mapping(uint256 => address[]) internal _bens;
+    mapping(address => address) public heldBy; // keyless held beneficiary -> custodian that holds its payments
 
     event Funded(uint256 indexed actionId, uint256 amount, uint64 epoch, uint256 supplySnapshotRaw);
     event EntitlementSet(uint256 indexed actionId, address indexed beneficiary, uint256 amount);
     event Withheld(uint256 indexed actionId, uint256 withheldRaw);
     event Paid(uint256 indexed actionId, address indexed beneficiary, uint256 amount, uint256 time);
+    event HeldRegistered(address indexed held, address indexed custodian, bytes32 key);
 
     error NotControl();
     error InsufficientReserve(uint256 needed, uint256 free);
@@ -100,6 +110,27 @@ contract KarryrPayout {
         if (msg.sender != owner) revert NotOwner();
         if (address(mandates) != address(0)) revert AlreadySet();
         mandates = m;
+    }
+
+    function heldAddress(address custodian, bytes32 key) public pure returns (address) {
+        return address(uint160(uint256(keccak256(abi.encode("KARRYR-HELD", custodian, key)))));
+    }
+
+    /// @notice A custodian registers a keyless beneficiary derived from itself, so nobody else can claim it.
+    function registerHeld(bytes32 key) external returns (address held) {
+        held = heldAddress(msg.sender, key);
+        if (heldBy[held] != address(0)) revert AlreadySet();
+        heldBy[held] = msg.sender;
+        emit HeldRegistered(held, msg.sender, key);
+    }
+
+    /// @notice KARRYR Claims record for (actionId, beneficiary, this chain).
+    function claimOf(uint256 actionId, address beneficiary)
+        external
+        view
+        returns (uint256 chainId, uint256 amount, bool paid)
+    {
+        return (block.chainid, entitlement[actionId][beneficiary], isPaid[actionId][beneficiary]);
     }
 
     function beneficiaries(uint256 actionId) external view returns (address[] memory) {
@@ -263,7 +294,11 @@ contract KarryrPayout {
         a.paid += amt;
         earmarked -= amt;
         IMandates m = mandates;
-        if (address(m) != address(0) && m.isMandated(who)) {
+        address custodian = heldBy[who];
+        if (custodian != address(0)) {
+            cash.safeTransfer(custodian, amt);
+            IHeldCustodian(custodian).onHeldPaid(who, actionId, amt);
+        } else if (address(m) != address(0) && m.isMandated(who)) {
             cash.safeTransfer(address(m), amt);
             m.execute(actionId, who, amt);
         } else {

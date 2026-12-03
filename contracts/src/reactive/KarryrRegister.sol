@@ -31,19 +31,20 @@ contract KarryrRegister is AbstractReactive {
     uint256 internal constant T_PAID = uint256(keccak256("Paid(uint256,address,uint256,uint256)"));
     uint256 internal constant T_DEPOSITED = uint256(keccak256("Deposited(address,uint256,uint256)"));
     uint256 internal constant T_WITHDRAWN = uint256(keccak256("Withdrawn(address,uint256,uint256)"));
+    uint256 internal constant T_CUSTODY = uint256(keccak256("Custody(address,uint256,uint8,uint256)"));
 
     /// @dev Live finding 2026-11-30: with a 300k limit the Unichain proxy forwarded ~119k to Control and the mint ran
     ///      out of gas (tx 0xbc14649f...f8e2). The proxy keeps ~181k of the limit for itself; mint path needs ~130k.
-    uint64 public constant MINT_GAS = 600_000;
+    uint64 internal constant MINT_GAS = 600_000;
     uint64 public constant FUND_GAS = 2_000_000;
     /// @dev Pay-time command: pays up to MAX_ENTRIES_PER_CHAIN beneficiaries, each possibly running a mandate
     ///      (router swap + Aave repay). Sized generously; the destination Control pays for it.
     uint64 public constant PAY_GAS = 9_000_000;
     /// @dev Split commands touch the stock and every split target (orders/alerts loops bounded at 50 each).
-    uint64 public constant SPLIT_GAS = 1_500_000;
-    uint64 public constant EXDIV_GAS = 400_000;
+    uint64 internal constant SPLIT_GAS = 1_500_000;
+    uint64 internal constant EXDIV_GAS = 400_000;
     /// @dev Prepare (pause) is sent this long before the split's effective time; commit at the effective time.
-    uint256 public constant PREPARE_LEAD = 30;
+    uint256 internal constant PREPARE_LEAD = 30;
 
     // Split states (KARRYR Sync)
     uint8 public constant S_DECLARED = 1;
@@ -55,21 +56,21 @@ contract KarryrRegister is AbstractReactive {
     uint8 public constant S_ABORTING = 7;
     uint8 public constant S_ABORTED = 8;
     uint8 public constant S_REJECTED = 9;
-    uint8 public constant STEP_PREPARE = 1;
-    uint8 public constant STEP_COMMIT = 2;
-    uint8 public constant STEP_RESUME = 3;
+    uint8 internal constant STEP_PREPARE = 1;
+    uint8 internal constant STEP_COMMIT = 2;
+    uint8 internal constant STEP_RESUME = 3;
     uint256 public constant MAX_PER_TICK = 6;
-    uint256 public constant SAFETY_MARGIN = 60;
-    uint256 public constant MAX_HOLDERS_PER_CHAIN = 16;
+    uint256 internal constant SAFETY_MARGIN = 60;
+    uint256 internal constant MAX_HOLDERS_PER_CHAIN = 16;
     /// @dev Entries per chain incl. custodian depositors. Gas-tested: a full cut stays under the 700k react budget.
-    uint256 public constant MAX_ENTRIES_PER_CHAIN = 20;
+    uint256 internal constant MAX_ENTRIES_PER_CHAIN = 20;
 
     // Dividend states
     uint8 public constant NONE = 0;
     uint8 public constant ARMED = 1; // cron subscribed, snapshot-on-write active
     uint8 public constant FUNDING = 2; // cut done, fund commands sent, waiting for both Acks
     uint8 public constant OPEN = 3;
-    uint8 public constant PAYING = 4;
+    uint8 internal constant PAYING = 4;
     uint8 public constant CLOSED = 5;
     uint8 public constant FAILED = 6;
 
@@ -121,7 +122,7 @@ contract KarryrRegister is AbstractReactive {
     // ---- holder mirror
     mapping(uint256 => mapping(address => int256)) public bal;
     mapping(uint256 => address[]) internal _holders;
-    mapping(uint256 => mapping(address => bool)) public isHolder;
+    mapping(uint256 => mapping(address => bool)) internal isHolder;
 
     // ---- bridge
     mapping(bytes32 => Xfer) public xfers;
@@ -134,14 +135,14 @@ contract KarryrRegister is AbstractReactive {
     // ---- dividends
     mapping(uint256 => Div) public divs;
     uint256 public armedId; // at most one dividend is Armed at a time
-    mapping(uint256 => mapping(uint256 => mapping(address => bool))) public snapTaken;
-    mapping(uint256 => mapping(uint256 => mapping(address => int256))) public snapBal;
-    mapping(uint256 => mapping(uint256 => bool)) public supplySnapTaken;
-    mapping(uint256 => mapping(uint256 => int256)) public supplySnap;
-    mapping(uint256 => bool) public totalSnapTaken;
-    mapping(uint256 => int256) public totalSnap;
+    mapping(uint256 => mapping(uint256 => mapping(address => bool))) internal snapTaken;
+    mapping(uint256 => mapping(uint256 => mapping(address => int256))) internal snapBal;
+    mapping(uint256 => mapping(uint256 => bool)) internal supplySnapTaken;
+    mapping(uint256 => mapping(uint256 => int256)) internal supplySnap;
+    mapping(uint256 => bool) internal totalSnapTaken;
+    mapping(uint256 => int256) internal totalSnap;
     mapping(uint256 => bytes32[]) internal _credits; // transfers burned <= rt, minted > rt
-    mapping(bytes32 => uint256) public cmdAction;
+    mapping(bytes32 => uint256) internal cmdAction;
     address public immutable owner;
     address public watchdog;
     uint8 public constant KIND_MINT = 1;
@@ -164,7 +165,7 @@ contract KarryrRegister is AbstractReactive {
     ///      and converted to per raw unit with it.
     uint256 public multiplier = 1e18;
     mapping(uint256 => bool) public exDivSent;
-    uint256[] public payPending; // OPEN dividends waiting for payTime; paid by a Register command, no keeper
+    uint256[] internal payPending; // OPEN dividends waiting for payTime; paid by a Register command, no keeper
 
     // ---- custody (KARRYR Rights)
     mapping(uint256 => mapping(address => bool)) public isCustodian;
@@ -175,7 +176,7 @@ contract KarryrRegister is AbstractReactive {
     mapping(uint256 => mapping(uint256 => mapping(address => mapping(address => int256)))) internal _custSnap;
 
     // ---- commands / dedupe
-    mapping(bytes32 => bool) public seenLog;
+    mapping(bytes32 => bool) internal seenLog;
     mapping(bytes32 => bool) public acked;
 
     event Invariant(
@@ -258,8 +259,9 @@ contract KarryrRegister is AbstractReactive {
         else if (log.contractAddress == c.bridge && log.topic0 == T_MINT) _onMint(log);
         else if (log.contractAddress == c.control && log.topic0 == T_ACK) _onAck(log);
         else if (log.contractAddress == c.payout && log.topic0 == T_PAID) _onPaid(log);
-        else if (log.contractAddress == c.lending && log.topic0 == T_DEPOSITED) _onCustody(log, true);
-        else if (log.contractAddress == c.lending && log.topic0 == T_WITHDRAWN) _onCustody(log, false);
+        else if (log.contractAddress == c.lending && log.topic0 == T_DEPOSITED) _onCustody(log, 0);
+        else if (log.contractAddress == c.lending && log.topic0 == T_WITHDRAWN) _onCustody(log, 1);
+        else if (log.topic0 == T_CUSTODY && isCustodian[log.chainId][log.contractAddress]) _onCustody(log, 2);
         else revert UnknownLog();
     }
 
@@ -302,12 +304,16 @@ contract KarryrRegister is AbstractReactive {
         _emitInvariant();
     }
 
-    function _onCustody(LogRecord calldata log, bool deposit) internal {
+    /// @param mode 0 = Deposited (delta +), 1 = Withdrawn (delta -), 2 = Custody (absolute amount, Rights adapters)
+    function _onCustody(LogRecord calldata log, uint8 mode) internal {
         if (!_firstSeen(log)) return;
         uint256 c = log.chainId;
         address cust = log.contractAddress;
         address user = address(uint160(log.topic1));
-        (uint256 amountRaw, uint256 time) = abi.decode(log.data, (uint256, uint256));
+        uint256 amountRaw;
+        uint256 time;
+        if (mode == 2) (amountRaw,, time) = abi.decode(log.data, (uint256, uint8, uint256));
+        else (amountRaw, time) = abi.decode(log.data, (uint256, uint256));
         uint256 aid = armedId;
         if (aid == 0) {
             _checkLate(c, time);
@@ -319,10 +325,11 @@ contract KarryrRegister is AbstractReactive {
             _isDepositor[c][cust][user] = true;
             _depositors[c][cust].push(user);
         }
-        custody[c][cust][user] += deposit ? _i(amountRaw) : -_i(amountRaw);
+        if (mode == 2) custody[c][cust][user] = _i(amountRaw);
+        else custody[c][cust][user] += mode == 0 ? _i(amountRaw) : -_i(amountRaw);
     }
 
-    function custodyAt(uint256 aid, uint256 c, address cust, address user) public view returns (int256) {
+    function custodyAt(uint256 aid, uint256 c, address cust, address user) internal view returns (int256) {
         return _custSnapTaken[aid][c][cust][user] ? _custSnap[aid][c][cust][user] : custody[c][cust][user];
     }
 
@@ -423,11 +430,11 @@ contract KarryrRegister is AbstractReactive {
         return snapTaken[aid][c][h] ? snapBal[aid][c][h] : bal[c][h];
     }
 
-    function supplyAt(uint256 aid, uint256 c) public view returns (int256) {
+    function supplyAt(uint256 aid, uint256 c) internal view returns (int256) {
         return supplySnapTaken[aid][c] ? supplySnap[aid][c] : supply[c];
     }
 
-    function totalAt(uint256 aid) public view returns (int256) {
+    function totalAt(uint256 aid) internal view returns (int256) {
         return totalSnapTaken[aid] ? totalSnap[aid] : totalIssued;
     }
 
@@ -1015,6 +1022,15 @@ contract KarryrRegister is AbstractReactive {
 
     function exDivCommandId(uint256 actionId, uint256 chainId) public pure returns (bytes32) {
         return keccak256(abi.encode("EXDIV", actionId, chainId));
+    }
+
+    /// @notice Register a KARRYR Rights adapter (vesting, claim link, vault) as a custodian and follow its
+    ///         Custody events. Owner only; done at deploy, before any shares move into the adapter.
+    function addCustodian(uint256 c, address adapter) external {
+        if (msg.sender != owner) revert NotOwner();
+        if (cfg[c].stock == address(0) || isCustodian[c][adapter]) revert AlreadySet();
+        isCustodian[c][adapter] = true;
+        SYSTEM.subscribe(c, adapter, T_CUSTODY, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
     }
 
     function setWatchdog(address w) external {
