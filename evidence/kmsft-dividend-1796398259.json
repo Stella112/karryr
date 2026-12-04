@@ -1,0 +1,19 @@
+{
+  "asset": "kMSFT",
+  "deployment": "deploy-asset-kmsft.json",
+  "register": "0xaDd44518F76a58D84Af9d4811d803b4021715186",
+  "actionId": 1,
+  "declareTx": "0x36d342d9189d2a2a145c35045ad43b4a17627081fef42f0e8e09bd29c2e8ad3f",
+  "aliceBridgeTx": "0xe51f13a68545f67cdb982b151f62a89af7fb854dfcce7d7e7eec6ebbbd896cbb",
+  "recordTime": 1796398259,
+  "payTime": 1796398319,
+  "readAtLasnaTime": 1796400764,
+  "registerState": 4,
+  "registerAllocatedRaw": 1160000000,
+  "registerPaidRaw": 610000000,
+  "payoutSettlement": {
+    "baseSepolia": {"allocated": 610000000, "paid": 610000000, "outstanding": 0, "conserved": true},
+    "unichainSepolia": {"allocated": 550000000, "paid": 550000000, "outstanding": 0, "conserved": true}
+  },
+  "note": "Every holder was paid on both chains (1160 kUSD = 610 Base + 550 Unichain). The Register saw the Base Paid events but not the Unichain ones, so it stays PAYING (4) and did not close. Register and Watchdog debt were 0 when read. The Register has no replay path for Paid events. demo-five.sh exited early, so the Alice/Bob/Chidi comparison lines were not produced for this run."
+}

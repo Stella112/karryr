@@ -361,3 +361,11 @@ Note: deployer nonces coincide across chains, so some addresses repeat across ch
 ### Superseded
 - Phase 2 v1 (`evidence/deploy-phase2-v1.json`): Register 0x9b9FDaAF94733C2B6Ef36d7a8047197b9448Cf2c (MINT_GAS 300k, mint callback OOG). 300 kAAPL permanently in transit there.
 - Phase 1 (`evidence/deploy-phase1.json`): Register 0xa1B9129569908BbD7a2894161b087153Fc3f8902.
+
+### Multi-asset
+| Contract | Chain | Address |
+|---|---|---|
+| KarryrAssetRegistry | Base Sepolia | 0x40Cb3e7933623a9c1F8ff47B641470b05f95Cf84 |
+| KarryrRegister (kMSFT) | Reactive Lasna | 0xaDd44518F76a58D84Af9d4811d803b4021715186 |
+| KarryrIssuer (kMSFT) | Base Sepolia | 0x684a72819a47C549dAF7A19aB70556da5FA9fb0D |
+Full kMSFT stack: `evidence/deploy-asset-kmsft.json`.

@@ -89,6 +89,7 @@ Deploying needs testnet funds on all three chains (Lasna lREACT via the Reactive
 - **The app:** Ledger (live invariant), Holder, Issuer (state machine per chain), Evidence (every recorded tx, linked).
 
 ## Honest limits
+- Multi-asset is one full stack per asset, listed in `KarryrAssetRegistry` (Base 0x40Cb3e7933623a9c1F8ff47B641470b05f95Cf84): kAAPL and kMSFT. On kMSFT's first live dividend every holder was paid on both chains, but the Register missed Unichain's Paid events and stays PAYING; there is no replay for Paid events yet (`evidence/kmsft-dividend-1796398259.json`).
 
 - **Capacity per dividend:** at most 16 holders and 20 beneficiaries (direct + custody) per chain, set by the 700k gas
   budget per reaction. Over the limit, the Register refuses the dividend at the cut (state FAILED, nothing paid) —

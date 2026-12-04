@@ -11,15 +11,16 @@ const xferAbi = parseAbi([
   "function xfers(bytes32) view returns (uint256 srcChainId, uint256 dstChainId, address from, address recipient, uint256 amountRaw, uint256 burnTime, uint256 mintTime, bool burnSeen, bool mintSeen, bool requested)",
 ]);
 
-export default async function Holder({ searchParams }: { searchParams: Promise<{ addr?: string }> }) {
-  const { addr } = await searchParams;
-  const d = current();
+export default async function Holder({ searchParams }: { searchParams: Promise<{ addr?: string; asset?: string }> }) {
+  const { addr, asset } = await searchParams;
+  const d = current(asset);
   const ok = !!addr && isAddress(addr);
   return (
     <>
       <h1>Holder view</h1>
       <p className="lead">Everything below is read from chain now, for any address. History: recent blocks scanned, plus every transaction recorded in the evidence run files that mention the address (fetched and decoded from chain).</p>
       <form className="inline" action="/holder">
+        {asset && <input type="hidden" name="asset" value={asset} />}
         <input name="addr" placeholder="0x… holder address" defaultValue={addr ?? ""} />
         <button type="submit">Look up</button>
       </form>

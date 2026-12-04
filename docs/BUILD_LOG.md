@@ -294,3 +294,11 @@ Maris: "build all that is left".
 - Dami 20 kUSD via escrow, escrow contract 0. Deployer's 60 kUSD to its cold wallet. Settlement: Base 80 = 80 paid + 0, Unichain 50 = 50 + 0, conserved.
 **Gate: PASSED.**
 Funding: faucet 0.05 Sepolia ETH -> 5 lREACT (0x4a27b6b4…7453).
+
+## 2026-12-04 — Multi-asset (kMSFT) and asset registry
+Maris: "build what is left".
+**Built:** `contracts/script/deploy-asset.sh` (one full stack per asset, by `ASSET_NAME`/`ASSET_SYMBOL`), `KarryrAssetRegistry` on Base, `contracts/script/deploy-registry.sh`, an `?asset=` switch on every app page, Tailwind 4 in the app.
+**Deploy kMSFT** (`evidence/deploy-asset-kmsft.json`): Register 0xaDd44518F76a58D84Af9d4811d803b4021715186 (Lasna), issuer 0x684a72819a47C549dAF7A19aB70556da5FA9fb0D (Base).
+**Registry** (`evidence/deploy-registry.json`): 0x40Cb3e7933623a9c1F8ff47B641470b05f95Cf84 (deploy 0x2b01e0d9028ffd9433478f82b9a2eaf772cbad725e5ec4f91882612717977602); kAAPL 0xa8995b640faeaceb84097fdff99fd42eafd292c425d1ea1076a8d4e2ef038003, kMSFT 0xd3d48f2658a928509cec725ed51e916efe5272e845577d7962f3a2cc7ab99415. assetCount() = 2.
+**Live kMSFT dividend** (`evidence/kmsft-dividend-1796398259.json`): declared 0x36d342d9…ad3f; every holder paid on both chains (Base 610 kUSD, Unichain 550, each settlement conserved). The Register counted only Base's Paid events and stays PAYING (paid 610 of 1160). Register and Watchdog debt read 0. There is no replay for Paid events. demo-five.sh exited early, so the comparison lines were not produced.
+**Gate: PARTIAL** — payment correct on both chains; the Register's close did not happen.

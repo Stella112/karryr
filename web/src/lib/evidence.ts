@@ -23,8 +23,28 @@ export function raw(file: string): string {
   return fs.readFileSync(path.join(DIR, path.basename(file)), "utf8");
 }
 
-/** The current full deployment: the highest-numbered deploy-phaseN.json that has a Register. */
-export function current() {
+/** Every supported asset: the main deployment (kAAPL) plus each deploy-asset-*.json, newest first per symbol. */
+export function assets(): { symbol: string; file: string }[] {
+  const main = mainDeployment();
+  const out: { symbol: string; file: string }[] = main ? [{ symbol: main.symbol ?? "kAAPL", file: main.file }] : [];
+  for (const f of index().deployments.filter((x) => /^deploy-asset-.+\.json$/.test(x)).sort().reverse()) {
+    const d = load(f);
+    if (d?.lasna?.register && d.symbol && !out.some((a) => a.symbol === d.symbol)) out.push({ symbol: d.symbol, file: f });
+  }
+  return out;
+}
+
+/** The deployment for `symbol` (default: the main deployment). */
+export function current(symbol?: string) {
+  if (symbol) {
+    const a = assets().find((x) => x.symbol.toLowerCase() === symbol.toLowerCase());
+    if (a) return { file: a.file, ...load(a.file) };
+  }
+  return mainDeployment();
+}
+
+/** The main full deployment: the highest-numbered deploy-phaseN.json that has a Register. */
+function mainDeployment() {
   const files = index()
     .deployments.filter((f) => /^deploy-phase\d+\.json$/.test(f))
     .sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]));

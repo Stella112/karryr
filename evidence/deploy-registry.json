@@ -1,0 +1,17 @@
+{
+  "registry": "0x40Cb3e7933623a9c1F8ff47B641470b05f95Cf84",
+  "deployTx": "0x2b01e0d9028ffd9433478f82b9a2eaf772cbad725e5ec4f91882612717977602",
+  "chain": 84532,
+  "registered": [
+    {
+      "symbol": "kAAPL",
+      "file": "deploy-phase12.json",
+      "tx": "0xa8995b640faeaceb84097fdff99fd42eafd292c425d1ea1076a8d4e2ef038003"
+    },
+    {
+      "symbol": "kMSFT",
+      "file": "deploy-asset-kmsft.json",
+      "tx": "0xd3d48f2658a928509cec725ed51e916efe5272e845577d7962f3a2cc7ab99415"
+    }
+  ]
+}

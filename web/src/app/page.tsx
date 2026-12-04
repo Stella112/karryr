@@ -6,8 +6,9 @@ import { EV, fmt, latestLogs, registerAbi } from "@/lib/reads";
 
 export const dynamic = "force-dynamic";
 
-export default async function Ledger() {
-  const d = current();
+export default async function Ledger({ searchParams }: { searchParams: Promise<{ asset?: string }> }) {
+  const { asset } = await searchParams;
+  const d = current(asset);
   if (!d) return <p>No deployment found in evidence/.</p>;
   const reg = d.lasna.register as Address;
   const lc = client(LASNA);

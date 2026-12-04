@@ -11,8 +11,9 @@ const stockAbi = parseAbi(["function rawBalanceAt(address,uint256) view returns 
 
 /** Issuer report for one dividend: cross-chain cap table at the record date + paid vs owed, as CSV (read from chain). */
 export async function GET(req: Request) {
-  const id = BigInt(new URL(req.url).searchParams.get("action") ?? "0");
-  const d = current();
+  const sp = new URL(req.url).searchParams;
+  const id = BigInt(sp.get("action") ?? "0");
+  const d = current(sp.get("asset") ?? undefined);
   if (!d || id === 0n) return new Response("missing ?action=", { status: 400 });
   const dv = await client(LASNA).readContract({ address: d.lasna.register as Address, abi: registerAbi, functionName: "divs", args: [id] });
   const rt = dv[3];

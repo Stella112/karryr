@@ -10,8 +10,9 @@ export const dynamic = "force-dynamic";
 
 const issuerAbi = parseAbi(["function nextActionId() view returns (uint256)", "function owner() view returns (address)"]);
 
-export default async function Issuer() {
-  const d = current();
+export default async function Issuer({ searchParams }: { searchParams: Promise<{ asset?: string }> }) {
+  const { asset } = await searchParams;
+  const d = current(asset);
   if (!d) return <p>No deployment found.</p>;
   const reg = d.lasna.register as Address;
   const lc = client(LASNA);
