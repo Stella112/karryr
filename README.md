@@ -7,6 +7,8 @@ Reactive reaction, and a destination callback, each with its own transaction has
 
 Built for the Reactive Omni Buildathon (track: *Set It and Forget It*), Nov 5 – Dec 5, 2026.
 
+**Live app:** https://karryr.vercel.app (reads from chain and from `evidence/`) · **Code:** https://github.com/Stella112/karryr
+
 ## The problem
 
 Tokenized stocks now trade on several chains and inside DeFi contracts, and the paper-world machinery for corporate
