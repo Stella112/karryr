@@ -30,6 +30,19 @@ actions does not follow them:
   participants at launch, transfers on Canton and a private Besu chain). — [Crypto Briefing](https://cryptobriefing.com/dtcc-launches-tokenization-service-150-firms/),
   [JD Supra](https://www.jdsupra.com/legalnews/the-launch-of-dtcc-s-tokenization-5481374/)
 
+- **Splits are unsafe today.** On Coinbase B20 tokens the operator can change the multiplier instantly; the standard
+  recommends wrapping the change in an on-chain announcement but does not enforce it, and Aave's assessment warns of
+  mispricing if the token and its price feed update out of sync. — [Aave governance: Coinbase B20 assessment](https://governance.aave.com/t/coinbase-b20-equities-on-base-assessments/25690),
+  [Base: B20](https://www.base.org/blog/b20-tokenized-stocks-on-base). Chainlink's tokenized-equity feeds rely on
+  issuer-coordinated pauses around splits and note that smoothing can delay liquidations. — [Chainlink: Coinbase B20 feeds](https://docs.chain.link/data-feeds/tokenized-equity-feeds/coinbase),
+  [Chainlink: tokenized equity feeds](https://docs.chain.link/data-feeds/tokenized-equity-feeds)
+- **Today's fixes hurt users.** Jupiter suspends xStock lending vaults 24 hours before a corporate action (dividend,
+  split or merger) and blocks every action meanwhile, including repaying debt and adding collateral. KARRYR pauses
+  only risky actions during a split and keeps repayment open. — [Jupiter docs: xStocks](https://docs.jup.ag/user-docs/earn/lend/borrow/xstocks)
+- *From the project's own research, not independently verified here:* "416 of 1,101 xStocks reported an outdated split
+  multiplier", and a DTCC digital-assets executive naming corporate actions on loan collateral the hardest case. xStocks
+  publishes current and historical multipliers per network: [xStocks docs: multipliers](https://docs.xstocks.fi/developers/multipliers).
+
 ## How KARRYR differs
 
 | Problem | KARRYR |

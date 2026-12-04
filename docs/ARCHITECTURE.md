@@ -24,6 +24,9 @@ inherit `AbstractCallback` (callbacks accepted only from the callback proxy, wit
 | Control | NaiveLending (control market, not KARRYR) | Base | Shows what a split does to a market that ignores it |
 | P2 | KarryrRateSwap + **KarryrRateAgent** | Base + Lasna | Fixed-rate lock on Aave USDC debt; the agent computes the index from ReserveDataUpdated and settles each period |
 | P2 | KarryrCashNet + **KarryrNetAgent** | Base, Unichain + Lasna | Cross-chain cash netting: only the difference draws on a chain's float |
+| Mandates | KarryrMandateRelay + **KarryrMandateAgent** + KarryrMandateInbox | Unichain + Lasna + Base | Cross-chain mandates: a dividend on one chain runs the holder's mandate (e.g. Aave repay) on the other |
+| Rights | **KarryrEscrow** | Base | Escrowed shares: income follows the agreement (depositor or beneficiary) |
+| Sync | **KarryrOptions** | Base, Unichain | Covered calls rescaled on a split (amount × num/den, strike × den/num) |
 
 ## Subscriptions
 
@@ -85,3 +88,42 @@ transit = burned and not yet minted.
 | Mandate leg fails (no debt, router short, Aave paused, pool paused) | That leg rolls back; its kUSD goes to the holder's wallet; other holders unaffected |
 | Reactive contract out of lREACT | Reactive **drops** the events emitted meanwhile (observed live). Recovery, permissionless: `KarryrBridge.replayBurn/replayMint` re-emit stored transfers (the Register is idempotent per transferId); `KarryrStock.syncSupply/syncHolder` emit absolute values the Register adopts, skipping older deltas already included. `script/recovery/recover.py` finds and recovers every missed bridge event, then resyncs. A missed issuance still shows as an invariant failure |
 | Gas | Every react() path measured under 700k in tests; per-tick caps (watchdog 8, rate agent 4, net agent 10 per side) |
+
+## Cross-chain mandate settlement
+
+`AVAILABLE → RESERVED → DESTINATION FUNDED → EXECUTED → CONFIRMED → CONSUMED`, as built:
+
+| Description state | Where | Built as |
+|---|---|---|
+| AVAILABLE | source Payout | entitlement set at the cut |
+| RESERVED | source chain | `KarryrPayout._pay` moves the cash into `KarryrMandateRelay.reserve` — it can no longer be claimed locally (`Reserved`) |
+| DESTINATION FUNDED | Lasna → destination | `KarryrMandateAgent` requests `KarryrMandateInbox.execute`, paid from the inbox's pre-funded float |
+| EXECUTED | destination | the inbox hands the cash to `KarryrMandates.execute` (Aave repay / reinvest / savings) and emits `Executed` |
+| CONFIRMED → CONSUMED | Lasna → source | the agent requests `relay.consume`; the reserved cash joins the source float (`Consumed`) |
+| (failure) | both | after 3 failed executes the agent requests `inbox.void` first, and only after `Voided` requests `relay.cancel`, which pays the holder's wallet — a reference is paid exactly once |
+
+## Description state names → code
+
+| Description | Code |
+|---|---|
+| Dividend DECLARED → ARMED → CUT → FUNDING → OPEN → PAYING → CLOSED | `ARMED`(1) → cut inside the cron reaction → `FUNDING`(2) → `OPEN`(3) → `PAYING`(4) → `CLOSED`(5) |
+| HALTED (reconciliation problem) | `FAILED`(6) at the cut (invariant or capacity), or a fund command refused by a Payout (no Ack, stays `FUNDING`) |
+| GAVE_UP (retries exhausted) | Watchdog `Stuck(commandId)` |
+| Split DECLARED → PREPARE → PREPARED → COMMIT → COMMITTED → RESUME → COMPLETED | `S_DECLARED` → `S_PREPARING` → `S_PREPARED` → `S_COMMITTING` → (commit acks) → `S_RESUMING` → `S_DONE`; abort: `S_ABORTING` → `S_ABORTED` |
+| Fixed-rate CREATED → MATCHED → ACTIVE → … → MATURED / CLOSED | `OPEN`(1, created) → `LIVE`(2, matched and active) → `CLOSED`(3, matured) or `UNWOUND`(4, margin not met) |
+| Netting OBLIGATIONS REGISTERED → RECONCILED → NET RESERVED → SETTLING → CONFIRMED → CLOSED | `CashRequested` (escrowed) → agent batch (`Netted`) → per-chain `settle` → `BatchSettled` on both → batch closed |
+
+## Funding and recovery
+
+The Watchdog keeps a slow tick (Cron100) always on and checks `SYSTEM.debt(register)`: `FundingAlarm` when the Register
+goes into debt (Reactive drops its events from then on), `OutageEnded(from, to)` when it is funded again — the window to
+recover. Recovery is permissionless: `KarryrBridge.replayBurn/replayMint`, `KarryrStock.syncSupply/syncHolder`, or
+`contracts/script/recovery/recover.py`.
+
+## Limits
+
+- One asset (kAAPL) per Register; a multi-asset Register does not fit the 24,576-byte contract limit (the Register is at
+  24,470 B) and would need splitting into per-asset registers — planned, not built.
+- Dynamic subscriptions: custodians (`addCustodian`) and scheduled ticks are added and removed at runtime; there are no
+  per-mandate subscriptions (mandates execute on payment, so the Register does not need to watch them).
+- Per dividend: at most 16 holders and 20 beneficiaries per chain (gas budget).
