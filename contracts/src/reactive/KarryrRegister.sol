@@ -36,6 +36,8 @@ contract KarryrRegister is AbstractReactive {
     uint256 internal constant T_DEPOSITED = uint256(keccak256("Deposited(address,uint256,uint256)"));
     uint256 internal constant T_WITHDRAWN = uint256(keccak256("Withdrawn(address,uint256,uint256)"));
     uint256 internal constant T_CUSTODY = uint256(keccak256("Custody(address,uint256,uint8,uint256)"));
+    uint256 internal constant T_HSYNC = uint256(keccak256("HolderSync(address,uint256,uint256)"));
+    uint256 internal constant T_SSYNC = uint256(keccak256("SupplySync(uint256,uint256)"));
 
     /// @dev Live finding 2026-11-30: with a 300k limit the Unichain proxy forwarded ~119k to Control and the mint ran
     ///      out of gas (tx 0xbc14649f...f8e2). The proxy keeps ~181k of the limit for itself; mint path needs ~130k.
@@ -136,6 +138,9 @@ contract KarryrRegister is AbstractReactive {
     mapping(bytes32 => uint256) internal _unmintedIdx; // 1-based
     uint8 public cronMode; // 0 off, 1 slow (Cron100), 2 fast (Cron10)
     mapping(uint256 => uint64) internal cmdSeq; // per destination chain
+    // Recovery: after a sync, delta events dated at or before it are already included in the synced value.
+    mapping(uint256 => uint256) internal supplySyncedAt;
+    mapping(uint256 => mapping(address => uint256)) internal holderSyncedAt;
 
     // ---- dividends
     mapping(uint256 => Div) public divs;
@@ -243,6 +248,8 @@ contract KarryrRegister is AbstractReactive {
         SYSTEM.subscribe(chainId, c.payout, T_PAID, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(chainId, c.lending, T_DEPOSITED, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(chainId, c.lending, T_WITHDRAWN, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        SYSTEM.subscribe(chainId, c.stock, T_HSYNC, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        SYSTEM.subscribe(chainId, c.stock, T_SSYNC, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
     }
 
     // ================================================================== react
@@ -264,6 +271,8 @@ contract KarryrRegister is AbstractReactive {
 
         if (log.contractAddress == c.stock && log.topic0 == T_RAW) _onRaw(log);
         else if (log.contractAddress == c.stock && log.topic0 == T_ISSUED) _onIssued(log);
+        else if (log.contractAddress == c.stock && log.topic0 == T_HSYNC) _onHolderSync(log);
+        else if (log.contractAddress == c.stock && log.topic0 == T_SSYNC) _onSupplySync(log);
         else if (log.contractAddress == c.bridge && log.topic0 == T_BURN) _onBurn(log);
         else if (log.contractAddress == c.bridge && log.topic0 == T_MINT) _onMint(log);
         else if (log.contractAddress == c.control && log.topic0 == T_ACK) _onAck(log);
@@ -289,26 +298,27 @@ contract KarryrRegister is AbstractReactive {
         address to = address(uint160(log.topic2));
         (uint256 amountRaw, uint256 time) = abi.decode(log.data, (uint256, uint256));
         uint256 c = log.chainId;
-        if (from != address(0)) {
+        if (from != address(0) && time > holderSyncedAt[c][from]) {
             _touchHolder(c, from, time);
             bal[c][from] -= _i(amountRaw);
         }
         if (to != address(0)) {
-            _touchHolder(c, to, time);
-            if (!isHolder[c][to]) {
-                isHolder[c][to] = true;
-                _holders[c].push(to);
+            _addHolder(c, to);
+            if (time > holderSyncedAt[c][to]) {
+                _touchHolder(c, to, time);
+                bal[c][to] += _i(amountRaw);
             }
-            bal[c][to] += _i(amountRaw);
         }
     }
 
     function _onIssued(LogRecord calldata log) internal {
         if (!_firstSeen(log)) return;
         (uint256 amountRaw, uint256 time) = abi.decode(log.data, (uint256, uint256));
-        _touchSupply(log.chainId, time);
         _touchTotal(time);
-        supply[log.chainId] += _i(amountRaw);
+        if (time > supplySyncedAt[log.chainId]) {
+            _touchSupply(log.chainId, time);
+            supply[log.chainId] += _i(amountRaw);
+        }
         totalIssued += _i(amountRaw);
         _emitInvariant();
     }
@@ -350,7 +360,6 @@ contract KarryrRegister is AbstractReactive {
         (uint256 amountRaw, uint256 src, uint256 dst, uint256 burnTime) =
             abi.decode(log.data, (uint256, uint256, uint256, uint256));
         if (src != log.chainId || cfg[dst].stock == address(0) || dst == src) revert UnknownLog();
-        _touchSupply(src, burnTime);
         x.burnSeen = true;
         x.srcChainId = src;
         x.dstChainId = dst;
@@ -358,7 +367,10 @@ contract KarryrRegister is AbstractReactive {
         x.recipient = address(uint160(log.topic3));
         x.amountRaw = amountRaw;
         x.burnTime = burnTime;
-        supply[src] -= _i(amountRaw);
+        if (burnTime > supplySyncedAt[src]) {
+            _touchSupply(src, burnTime);
+            supply[src] -= _i(amountRaw);
+        }
         inTransit += _i(amountRaw);
         if (!x.mintSeen) {
             _unminted.push(id);
@@ -375,10 +387,12 @@ contract KarryrRegister is AbstractReactive {
         Xfer storage x = xfers[id];
         if (x.mintSeen) return;
         (uint256 amountRaw, uint256 mintTime) = abi.decode(log.data, (uint256, uint256));
-        _touchSupply(log.chainId, mintTime);
         x.mintSeen = true;
         x.mintTime = mintTime;
-        supply[log.chainId] += _i(amountRaw);
+        if (mintTime > supplySyncedAt[log.chainId]) {
+            _touchSupply(log.chainId, mintTime);
+            supply[log.chainId] += _i(amountRaw);
+        }
         inTransit -= _i(amountRaw);
         _removeUnminted(id);
         uint256 aid = armedId;
@@ -386,6 +400,38 @@ contract KarryrRegister is AbstractReactive {
             uint256 rt = divs[aid].recordTime;
             if (x.burnTime <= rt && mintTime > rt) _credits[aid].push(id);
         }
+        _emitInvariant();
+    }
+
+    function _addHolder(uint256 c, address h) internal {
+        if (!isHolder[c][h]) {
+            isHolder[c][h] = true;
+            _holders[c].push(h);
+        }
+    }
+
+    /// @dev Recovery: adopt the chain's actual balance / supply (absolute). Later-dated deltas still apply; earlier ones
+    ///      are skipped because the synced value already includes them.
+    function _onHolderSync(LogRecord calldata log) internal {
+        if (!_firstSeen(log)) return;
+        address h = address(uint160(log.topic1));
+        (uint256 raw, uint256 time) = abi.decode(log.data, (uint256, uint256));
+        uint256 c = log.chainId;
+        if (time <= holderSyncedAt[c][h]) return;
+        _addHolder(c, h);
+        _touchHolder(c, h, time);
+        holderSyncedAt[c][h] = time;
+        bal[c][h] = _i(raw);
+    }
+
+    function _onSupplySync(LogRecord calldata log) internal {
+        if (!_firstSeen(log)) return;
+        (uint256 raw, uint256 time) = abi.decode(log.data, (uint256, uint256));
+        uint256 c = log.chainId;
+        if (time <= supplySyncedAt[c]) return;
+        _touchSupply(c, time);
+        supplySyncedAt[c] = time;
+        supply[c] = _i(raw);
         _emitInvariant();
     }
 

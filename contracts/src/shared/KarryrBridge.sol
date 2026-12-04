@@ -20,6 +20,16 @@ contract KarryrBridge {
     /// @notice Delivered mints, readable by KarryrPayout to re-verify in-transit credits on this chain.
     mapping(bytes32 => MintRec) public mints;
 
+    struct BurnRec {
+        address from;
+        address recipient;
+        uint128 amountRaw;
+        uint64 time;
+    }
+
+    /// @notice Burns made here, kept so a burn the Register missed can be re-emitted (replayBurn).
+    mapping(bytes32 => BurnRec) public burns;
+
     event BridgeBurn(
         bytes32 indexed transferId,
         address indexed from,
@@ -35,6 +45,7 @@ contract KarryrBridge {
     error BadDestination();
     error ZeroAmount();
     error ZeroRecipient();
+    error UnknownTransfer();
 
     constructor(KarryrStock stock_, address control_, uint256 peerChainId_) {
         stock = stock_;
@@ -48,7 +59,24 @@ contract KarryrBridge {
         if (recipient == address(0)) revert ZeroRecipient();
         stock.burnRaw(msg.sender, amountRaw);
         transferId = keccak256(abi.encode(block.chainid, nonce++));
+        burns[transferId] = BurnRec(msg.sender, recipient, uint128(amountRaw), uint64(block.timestamp));
         emit BridgeBurn(transferId, msg.sender, recipient, amountRaw, block.chainid, dstChainId, block.timestamp);
+    }
+
+    /// @notice Permissionless recovery: re-emit a stored burn exactly as it was (original time). Reactive drops events
+    ///         while a reactive contract is out of funds; KarryrRegister handles BridgeBurn idempotently per transferId,
+    ///         so a replay of a burn it already saw is a no-op and a replay of a missed one catches it up.
+    function replayBurn(bytes32 transferId) external {
+        BurnRec memory b = burns[transferId];
+        if (b.time == 0) revert UnknownTransfer();
+        emit BridgeBurn(transferId, b.from, b.recipient, b.amountRaw, block.chainid, peerChainId, b.time);
+    }
+
+    /// @notice Permissionless recovery: re-emit a delivered mint exactly as it was (original time).
+    function replayMint(bytes32 transferId) external {
+        MintRec memory m = mints[transferId];
+        if (m.time == 0) revert UnknownTransfer();
+        emit BridgeMint(transferId, m.recipient, m.amountRaw, m.time);
     }
 
     function minted(bytes32 transferId) external view returns (bool) {

@@ -37,6 +37,9 @@ contract KarryrStock {
     event MultiplierSet(uint64 indexed epoch, uint256 multiplier);
     event Paused(uint64 indexed epoch);
     event Resumed(uint64 indexed epoch);
+    /// @notice Recovery: the actual raw balance / total supply now, for a mirror that missed events.
+    event HolderSync(address indexed holder, uint256 rawBalance, uint256 time);
+    event SupplySync(uint256 rawTotalSupply, uint256 time);
 
     error NotOwner();
     error NotControl();
@@ -70,6 +73,16 @@ contract KarryrStock {
     modifier whenNotPaused() {
         if (paused) revert IsPaused();
         _;
+    }
+
+    /// @notice Permissionless: emit `holder`'s actual raw balance so KarryrRegister can resynchronise after missed events.
+    function syncHolder(address holder) external {
+        emit HolderSync(holder, rawBalanceOf[holder], block.timestamp);
+    }
+
+    /// @notice Permissionless: emit this chain's actual raw total supply (see syncHolder).
+    function syncSupply() external {
+        emit SupplySync(rawTotalSupply, block.timestamp);
     }
 
     function setBridge(address bridge_) external onlyOwner {
