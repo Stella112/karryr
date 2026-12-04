@@ -335,3 +335,6 @@ Maris: "Yes, send 0.05". Faucet 0.05 Sepolia ETH -> lREACT (0x74fccb734caa0a9897
 **Fix:** `KarryrControl.reAck(commandId)`, permissionless, re-emits the Ack of a command that chain already executed; the Register ignores repeats. Test `Phase6.test_commitAckLost_reAckResumes`: Unichain's Ack lost, Register stuck in COMMITTING, reAck (twice) -> RESUMING -> DONE, both unpaused, multiplier applied once. **Tests 142/142.**
 **Not live:** kTSLA's deployed Control predates reAck, so its split stays stuck. A fresh stack and full run need more lREACT/Sepolia ETH than the deployer has.
 Lesson: every Reactive contract on the path (Register, Watchdog) must be funded for the whole run including idle cron time, and checked via `0x8888…8888.reserves/debt`.
+
+## 2026-12-05 — Funding guard before live runs
+`demo-five.sh` now refuses to start unless the Register (>= 3 lREACT) and Watchdog (>= 1 lREACT) have no debt and enough credit at `0x8888…8888` (`MIN_RESERVE`, `MIN_RESERVE_WD`). Checked: it refuses the kTSLA stack (Watchdog 0.34).

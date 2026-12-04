@@ -38,6 +38,15 @@ USDT=0x0a215D8ba66387DCA84B284D18c3B4ec3de6E54a; FAUCET=0xD9145b5F45Ad4519c7ACcD
 VDEBT=0xfb3e85601b7feb3691bbb8779ef0e1069e347204
 APS=${APS:-500000}; LEAD=${LEAD:-150}; PAYLAG=${PAYLAG:-60}
 E18=000000000000000000
+# Funding guard (live lesson: a Reactive contract in debt silently drops events). Register and Watchdog must have no debt
+# and at least MIN_RESERVE lREACT of credit at the system contract 0x8888…8888 before the run starts.
+SYS=0x8888888888888888888888888888888888888888; MIN_RESERVE=${MIN_RESERVE:-3000000000000000000}; MIN_RESERVE_WD=${MIN_RESERVE_WD:-1000000000000000000}
+WDG=$(j "['lasna']['watchdog']")
+for pair in "$REG:$MIN_RESERVE" "$WDG:$MIN_RESERVE_WD"; do rc=${pair%%:*}; need=${pair#*:}
+  d=$(cast call $SYS "debt(address)(uint256)" "$rc" --rpc-url "$L" | awk '{print $1}')
+  r=$(cast call $SYS "reserves(address)(uint256)" "$rc" --rpc-url "$L" | awk '{print $1}')
+  python -c "import sys;sys.exit(0 if int('$d')==0 and int('$r')>=int('$need') else 1)" || { echo "underfunded $rc: debt $d reserves $r (need debt 0, reserves >= $need); deposit via $SYS.depositTo" >&2; exit 1; }
+done
 DIVSIG="divs(uint256)(uint8,uint8,uint256,uint256,uint256,int256,int256,int256,int256,uint256)"
 
 txk() { # key rpc args...
