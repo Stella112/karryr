@@ -60,7 +60,7 @@ def test(ref):
 R = {k: run(p) for k, p in {
     "bridge": "phase1-bridge-", "div": "phase2-dividend-1", "coll": "phase3-collateral-", "mand": "phase4-mandate-",
     "wd": "phase5-watchdog-", "split": "phase6-split-", "rights": "phase7-rights-", "opt": "phase8-options-",
-    "swap": "phase9-rateswap-", "net": "phase9-netting-", "lat": "latency-bridge-", "demo": "demo-five-"}.items()}
+    "swap": "phase9-rateswap-", "net": "phase9-netting-", "lat": "latency-bridge-", "demo": "demo-five-", "starve": "starve-", "recov": "recovery-1", "recovdiv": "recovery-dividend-"}.items()}
 
 
 def T(key, path):
@@ -124,6 +124,10 @@ CLAIMS = [
      [("swap", "settled[0].tx"), ("swap", "settled[3].tx"), ("swap", "marginCallsAndClosures[1].tx")]),
     ("P2 netting: only the difference between the two directions moves.",
      ["Phase9Net.t.sol:test_net_onlyDifferenceMoves"], [("net", "netted[0].tx"), ("net", "baseSettled[0].tx"), ("net", "uniSettled[0].tx")]),
+    ("Events Reactive drops while a reactive contract is out of funds are recovered by anyone, with no keeper: replay the missed burns/mints and resync supply; the next dividend is correct.",
+     ["Phase11.t.sol:test_missedBurn_replayed_mintsAndLedgerRecovers", "Phase11.t.sol:test_supplySyncBeforeBurnReplay_noDoubleCount",
+      "Phase11.t.sol:test_dividendAfterRecovery_opensAndPaysRight", "Phase11.t.sol:test_withoutRecovery_dividendNeverOpens"],
+     [("starve", "bridgesWhileInDebt[0]"), ("starve", "debtPaidTx"), ("recov", "actions[0].replayTx"), ("recovdiv", "declareTx")]),
     ("Every react() path stays under the 700k budget.",
      ["Phase2.t.sol:test_gas_cutWithFullHolderSetUnderBudget", "Phase5.t.sol:test_gas_watchdogFundResendUnderBudget",
       "Phase6.t.sol:test_gas_splitReactPathsUnderBudget", "Phase9.t.sol:test_gas_agentTickEightSwapsUnderBudget",

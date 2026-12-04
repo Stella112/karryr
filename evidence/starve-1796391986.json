@@ -1,0 +1,28 @@
+{
+ "scenario": "starve-register-drop-events",
+ "deployment": "evidence/deploy-phase11.json",
+ "register": "0xad9a0242e543978AEEB707dCA7003ae5090dFB36",
+ "issueTx": "0xccac21177319809e126bc7132f2d658e264573f645225eb74370fe5bd7b77daf",
+ "warmupBridgeTxs": [
+  "0x3ef60a058f441b7218f9bbe6a460d841402d9e29307875ab5a4e72efea4c8f15"
+ ],
+ "debtWhenBridging": "10057000000000000",
+ "bridgesWhileInDebt": [
+  "0xf5beeff33c7205941af2a9d47ed302f1e53aabf9ff4acee89b1e725d8ce8ad58",
+  "0x0371f8a0d6c6dbde4758a88150dd3f2b149565e7f98c4777721ada156c8b95af",
+  "0x86c779369bb831e73a58779f264c6f4e410ede1ccd54d2a39516d12e85c68483"
+ ],
+ "transferIds": [
+  "0xfc8758130b1edbec4992818204a8d94723427ce838142fe6d080d638bc744b5f",
+  "0x05e90cc6af875bff6440f35fd7dff942d212ebb58a6b0a64bbc855b841f67b94",
+  "0xc43fcd9b3474ab18c89e85f2e757085a8fbb26df978bfd9813b9b1fbd540a991"
+ ],
+ "debtPaidTx": "0xd8cad2a7f1177518e765d76081d64f083e01181b38239c4f6d185562362daf32",
+ "burnSeenAfterPaying": [
+  "false",
+  "false",
+  "false"
+ ],
+ "baseSupplyMirror": "100000000000000000000",
+ "baseSupplyChain": "93000000000000000000"
+}

@@ -83,5 +83,5 @@ transit = burned and not yet minted.
 | Missing event | Invariant fails at the cut → FAILED, no fund command; a stale Register mirror is caught on the destination (Payout re-verification) → no Ack |
 | Split step out of order | Control reverts it (no Ack); a late prepare after resume can never re-pause |
 | Mandate leg fails (no debt, router short, Aave paused, pool paused) | That leg rolls back; its kUSD goes to the holder's wallet; other holders unaffected |
-| Reactive contract out of lREACT | Reactive stops delivering to it; `SYSTEM.depositTo` pays the debt and it resumes (observed live on the rate agent) |
+| Reactive contract out of lREACT | Reactive **drops** the events emitted meanwhile (observed live). Recovery, permissionless: `KarryrBridge.replayBurn/replayMint` re-emit stored transfers (the Register is idempotent per transferId); `KarryrStock.syncSupply/syncHolder` emit absolute values the Register adopts, skipping older deltas already included. `script/recovery/recover.py` finds and recovers every missed bridge event, then resyncs. A missed issuance still shows as an invariant failure |
 | Gas | Every react() path measured under 700k in tests; per-tick caps (watchdog 8, rate agent 4, net agent 10 per side) |

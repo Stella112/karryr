@@ -84,8 +84,10 @@ Deploying needs testnet funds on all three chains (Lasna lREACT via the Reactive
   8 bridge burns and 2 mints emitted during an outage never reached the Register; its Base supply mirror reads 1,428
   against 1,420 on-chain, and those 8 transfers were never minted). The Register's own invariant still balances on its
   mirror; the divergence would be caught at the next dividend by the Payout's re-verification against the chain
-  (`SupplyMismatch`, no Ack, dividend never opens) — a safe stop, but a stuck one. There is no replay path for a missed
-  origin event yet. Keep reactive contracts funded and watch `debt()`.
+  (`SupplyMismatch`, no Ack, dividend never opens) — a safe stop, but a stuck one. Recovery is now built: anyone can replay a
+  missed burn or mint (`KarryrBridge.replayBurn/replayMint`) and resync supply or a holder (`KarryrStock.syncSupply/
+  syncHolder`); `contracts/script/recovery/recover.py` finds and recovers everything missed — proven live on
+  `deploy-phase11.json`. Still keep reactive contracts funded and watch `debt()`.
 
 Testnets only; kUSD is a demo stablecoin; the pool, orders, alerts and the USD router are labelled demos; the naive
 lending market is a control for comparison. Deviations from the brief are logged in `docs/BUILD_LOG.md`.
