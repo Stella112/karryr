@@ -1,0 +1,21 @@
+{
+  "asset": "kNVDA",
+  "attempts": [
+    {
+      "actionId": 2,
+      "declareTx": "0x4f26fec1eb0cf7c16b4b33b729f814431f2cf6e1f5c60713a95be636c26b4f62",
+      "recordTime": 1796411350,
+      "aliceBridgeTx": "0x7f83fe03b31b521bd14296a078a9f76ec639539cfbb7e7a522d1390c1a3c5dc9",
+      "aliceBridgeTime": 1796418769,
+      "result": "script stopped: Alice's burn landed ~2 h after the record time (LEAD=600); the machine most likely slept while the script waited"
+    },
+    {
+      "actionId": 3,
+      "declareTx": "0x22083d39dc4c415cc1fe7b34571bbe10aa216e76d16a7963e9893ac57f522e3b",
+      "recordTime": 1796419071,
+      "aliceBridgeTx": "0x7f0666df1d602c5da1357500896a0e3c55a4c396e8b419e7254172ee8bc1de5d",
+      "aliceBridgeTime": 1796419066,
+      "result": "Register lREACT balance 0; the declaration never reached the Register (state 0 after 27 min). Run stopped."
+    }
+  ]
+}

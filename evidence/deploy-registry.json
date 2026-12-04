@@ -17,6 +17,11 @@
       "symbol": "kNVDA",
       "file": "deploy-asset-knvda.json",
       "tx": "0xcb4f191e2fb3b480686e4d1c45a8a90e15b2a7a69d1019af66a3af75ec170a96"
+    },
+    {
+      "symbol": "kTSLA",
+      "file": "deploy-asset-ktsla.json",
+      "tx": "0xb83ed90648a5fe8b178d3baef8e4c7bac15a6fe137e60bfaaad52f1c42164241"
     }
   ]
 }

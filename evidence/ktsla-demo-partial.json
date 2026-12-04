@@ -1,0 +1,97 @@
+{
+  "asset": "kTSLA",
+  "deployment": "deploy-asset-ktsla.json",
+  "status": "dividend complete, split stalled (Register out of lREACT)",
+  "log": [
+    "alice=0xD378B4E42548b6315F699E0dB1b6C8dc5F1bfDA8 bob=0x5b2Ee893Ef6aa639b26ffc64b516A898820667d0 dami=0x60a55db3743b4193AF8642DB25e20335e444C9c7 ezra=0x9dc60a0ED3412feE65F84548A956c73630DE9cca chidi=0x47902D52535267938d016EFa2a01A1098dBd81e1 (keys in memory only)",
+    "== setup",
+    "base pool seeded 0xa1286f9a48fe7eb03990453d630d1dfa72c5c414379f76f9db6a49f234b06405",
+    "bridge 1000 to the deployer on Unichain for the Unichain pool 0x8d5d78a9339b87ae614cd676d2de2dfb0522807e4c10f5c64cca57bcdcc68225",
+    "unichain pool seeded 0xc079fcd0d3bc8eaa1c280a1c21e63722c270cfcbdf3f249c7a62e7ffe91fc97a",
+    "bob borrows 100 USDC on Aave 0x5b16983dca0ec8fc0c83ad51f71b32de85357e66a8e8818db9e91c83a6c157fc",
+    "bob deposits 60 kAAPL as KARRYR collateral 0xd26a40e49906621cb7cb597e5ba3c3cd2032aaf9cc4a6e8570f51720f9bcb5d6",
+    "bob mandate: 100% of dividends repay Aave 0x74cc4d413751eda90f30de6b6cf5c076136030da06012c4de682fb89670ff60e",
+    "dami vesting grant 80 0x34b75e056f6ceb45439be27b6b0b28b5a8361ac5cb918c6a857127568eaafab9",
+    "ezra gift link 40 (gift 0, held for 0x88F5c9DA26Cdab2a7fC92b8DCf3548b27eFB19c5) 0xf3bc0208d4d8094bf5c294cd292c86c881373315b4a73f094ea475261de34efb",
+    "== dividend",
+    "declared dividend 1: 0.5 kUSD/share, record 1796421441, pay 1796421501 (0xda1ea23e85bad8d5b3174df5fc865a7d5eaa810755a753ae82f813ccd6eacb4c)",
+    "alice bridges 100 to Unichain at 1796421436 (record time 1796421441): 0x42c2450d47c08c177ea0660a363725ba2129c21183c268d0dfeb8aa87af869ab",
+    "  lasna t=1796421440 dividend state=1",
+    "  lasna t=1796421506 dividend state=3",
+    "  lasna t=1796421570 dividend state=5",
+    "ezra claims the gift 0x67dd6df0321a7d2fb8a48823e79a1f18b265f6353a122d5c9e725c2f9e9cd216",
+    "== split (Chidi)",
+    "declared split 2 10-for-1 effective 1796421765 (0x0bce91ea5f7eb60a0f6150df9a1c513be50779df227427190c2cc1ce40655d33)"
+  ],
+  "exDividend": [
+    {
+      "pool": "0x5F546E52243F28D111f62440B299FDFa7E850537",
+      "tx": "0xb9581288e7e189cd3b683ae88a2d192513df2c648cc6f955c65dc82e35ec6aa7",
+      "actionId": 1,
+      "amountPerShare": 500000,
+      "cashRemoved": 500000000,
+      "priceAfter": 99500000
+    },
+    {
+      "pool": "0xe4802368cFE1c2c865f219C5DC8e669A7bF199d3",
+      "tx": "0xd3b4e2e73fa7014e411276b34e32b2eaf2fcbbf1dbd5d0f664e695889fdb8564",
+      "actionId": 1,
+      "amountPerShare": 500000,
+      "cashRemoved": 500000000,
+      "priceAfter": 99500000
+    }
+  ],
+  "people": {
+    "alice": {
+      "naiveSnapshotRaw": {
+        "base": "0",
+        "unichain": "0"
+      },
+      "naivePays": "0",
+      "karryrEntitlementUni": "50000000",
+      "received": "50000000"
+    },
+    "bob": {
+      "entitlement": "50000000",
+      "lendingContractEntitlement": "0",
+      "aaveVariableDebtBefore": "100000002",
+      "aaveVariableDebtAfter": "50000008",
+      "aaveRepayInPayTx": "50000000"
+    },
+    "dami": {
+      "entitlement": "40000000",
+      "vestingContractEntitlement": "0",
+      "received": "40000000"
+    },
+    "ezra": {
+      "heldEntitlement": "20000000",
+      "receivedAfterClaim": "20000000",
+      "sharesAfterClaim": "40000000000000000000"
+    }
+  },
+  "onChain": {
+    "register": "0x7A0640c97Fb9bAB8686ad47220Cbc60360904387",
+    "dividend1State": 5,
+    "registerAllocatedRaw": 1160000000,
+    "registerPaidRaw": 1160000000,
+    "payoutSettlement": {
+      "baseSepolia": {
+        "allocated": 610000000,
+        "paid": 610000000,
+        "outstanding": 0,
+        "conserved": true
+      },
+      "unichainSepolia": {
+        "allocated": 550000000,
+        "paid": 550000000,
+        "outstanding": 0,
+        "conserved": true
+      }
+    },
+    "split2": {
+      "declareTx": "0x0bce91ea5f7eb60a0f6150df9a1c513be50779df227427190c2cc1ce40655d33",
+      "multiplierAfter": "1e18 (not applied)",
+      "cause": "Register lREACT balance reached 0 during the run; top-up 0x835366adedacc23ad045026b538bbf6161725337796d807a5493458495903ba2 (0.2) went to debt and the split did not resume"
+    }
+  }
+}

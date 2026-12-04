@@ -310,3 +310,14 @@ Maris: "Yes, add it" (a way to replay missed payment events).
 **Live:** Maris: "Yes, send 0.05". Faucet 0.05 Sepolia ETH -> lREACT (0x8d69ff815d6b1f13fe5f5e26808f188662d5b51dc7c1fa5d1ea58a501036a6dc), Lasna 1.11 -> 6.36. The registry refuses a second kMSFT, so the fixed stack is a third asset, kNVDA (`evidence/deploy-asset-knvda.json`, Register 0xB2e3988890B992E9fa6A5aA04034A2c868b6D181), registered 0xcb4f191e2fb3b480686e4d1c45a8a90e15b2a7a69d1019af66a3af75ec170a96 (assetCount 3).
 Dividend 1 (`evidence/knvda-dividend-1796402389.json`, declared 0x1bfdc42c…f255) CLOSED with Register paid 1160 kUSD = Base 660 + Unichain 500, both settlements conserved. `syncPaid` on Unichain afterwards (0x43e3605c4e6f51dcde2f0ba79441791b2a17a8352f73e86fd4236abd56a16a4c): Register still 1160, CLOSED. demo-five.sh stopped before its comparison step (Alice's bridge landed ~2 h after the record time), so no naive-snapshot comparison for this run. Not shown live: a lost Unichain event healed by syncPaid (no event was lost this time; covered by Phase14 tests).
 **Gate: PASSED** for close-out across both chains on the new tracking.
+
+## 2026-12-04 — Full five-person run on the fixed tracking (kTSLA)
+Maris: "okay do so" (rerun the demo with the comparison).
+**Tests:** 141/141.
+**kNVDA reruns failed** (`evidence/knvda-failed-runs.json`): action 2, Alice's bridge landed ~2 h after the record time (machine slept; LEAD did not help); action 3, with the machine kept awake, Alice was on time but the Register's lREACT balance was 0 and the declaration never arrived.
+**kTSLA** (`evidence/deploy-asset-ktsla.json`, Register 0x7A0640c97Fb9bAB8686ad47220Cbc60360904387, deposit 1.6 lREACT; registered 0xb83ed90648a5fe8b178d3baef8e4c7bac15a6fe137e60bfaaad52f1c42164241, assetCount 4). Run in `evidence/ktsla-demo-partial.json`:
+- Dividend 1 CLOSED, Register paid 1160 = Base 610 + Unichain 550 (the same split that left kMSFT stuck), both settlements conserved.
+- Alice: naive snapshot pays 0, KARRYR paid 50 on Unichain. Bob: 50 repaid Aave (debt 100.000002 -> 50.000008). Dami 40 via vesting. Ezra 20 after claiming the gift. Ex-dividend repricing sent.
+- Chidi's 10-for-1 split (0x0bce91ea…5f5d) did NOT apply: the Register ran out of lREACT during the run (1.6 lasted one run with the fast cron); a 0.2 top-up went to debt and the split did not resume. The script writes its JSON only at the end, so the partial file was built from its log.
+**Gate:** dividend PASSED with full comparison; split FAILED (funding).
+Lesson: one demo run costs more than 1.6 lREACT on the Register; deposit at least 3 before a run.

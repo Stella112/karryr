@@ -122,7 +122,7 @@ recover. Recovery is permissionless: `KarryrBridge.replayBurn/replayMint`, `Karr
 
 ## Limits
 
-- Multi-asset: one Register (and its full stack) per asset, listed in `KarryrAssetRegistry` on Base (0x40Cb3e7933623a9c1F8ff47B641470b05f95Cf84: kAAPL from deploy-phase12, kMSFT from deploy-asset-kmsft, kNVDA from deploy-asset-knvda). A single Register holding many assets does not fit the 24,576-byte contract limit, so each asset gets its own; the app switches between them with `?asset=`.
+- Multi-asset: one Register (and its full stack) per asset, listed in `KarryrAssetRegistry` on Base (0x40Cb3e7933623a9c1F8ff47B641470b05f95Cf84: kAAPL from deploy-phase12, kMSFT from deploy-asset-kmsft, kNVDA from deploy-asset-knvda, kTSLA from deploy-asset-ktsla). A single Register holding many assets does not fit the 24,576-byte contract limit, so each asset gets its own; the app switches between them with `?asset=`.
   24,470 B) and would need splitting into per-asset registers — planned, not built.
 - Dynamic subscriptions: custodians (`addCustodian`) and scheduled ticks are added and removed at runtime; there are no
   per-mandate subscriptions (mandates execute on payment, so the Register does not need to watch them).

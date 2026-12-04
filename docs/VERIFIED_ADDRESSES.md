@@ -369,4 +369,5 @@ Note: deployer nonces coincide across chains, so some addresses repeat across ch
 | KarryrRegister (kMSFT) | Reactive Lasna | 0xaDd44518F76a58D84Af9d4811d803b4021715186 |
 | KarryrIssuer (kMSFT) | Base Sepolia | 0x684a72819a47C549dAF7A19aB70556da5FA9fb0D |
 | KarryrRegister (kNVDA) | Reactive Lasna | 0xB2e3988890B992E9fa6A5aA04034A2c868b6D181 |
-Full stacks: `evidence/deploy-asset-kmsft.json`, `evidence/deploy-asset-knvda.json`.
+| KarryrRegister (kTSLA) | Reactive Lasna | 0x7A0640c97Fb9bAB8686ad47220Cbc60360904387 |
+Full stacks: `evidence/deploy-asset-kmsft.json`, `evidence/deploy-asset-knvda.json`, `evidence/deploy-asset-ktsla.json`.
