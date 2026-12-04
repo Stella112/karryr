@@ -12,6 +12,11 @@
       "symbol": "kMSFT",
       "file": "deploy-asset-kmsft.json",
       "tx": "0xd3d48f2658a928509cec725ed51e916efe5272e845577d7962f3a2cc7ab99415"
+    },
+    {
+      "symbol": "kNVDA",
+      "file": "deploy-asset-knvda.json",
+      "tx": "0xcb4f191e2fb3b480686e4d1c45a8a90e15b2a7a69d1019af66a3af75ec170a96"
     }
   ]
 }
