@@ -44,14 +44,14 @@ Earlier deployments (one per phase) are listed in `docs/VERIFIED_ADDRESSES.md`.
 
 ## Full loops: origin → reaction → callback
 
-### THE DEMO: one record date, five people — `demo-five-1796372629.json`
-- origin: declare dividend (Base): [0x938e6999…16a372](https://sepolia.basescan.org/tx/0x938e69991da2021b4cddb9d0e7f63855f3220816329b7c8a70d2edce1716a372) (Base Sepolia)
-- Alice bridges before the record date (Base): [0x2604f107…2312ce](https://sepolia.basescan.org/tx/0x2604f1079d2d785d7ad36519a7ba0cbdc15f832b1c1c120d1d086282b72312ce) (Base Sepolia)
-- callback: pay on Base (Bob's Aave repay inside): [0x87d2f203…41198f](https://sepolia.basescan.org/tx/0x87d2f20395764176df618a6da4bfbc3afcacac7740bddeabf0cc84251741198f) (Base Sepolia)
-- callback: pay on Unichain (Alice): [0xc21cdb8c…a9226c](https://sepolia.uniscan.xyz/tx/0xc21cdb8c4099657dd5acd77117ba81a4f000841a97f6e2559f3d3765aaa9226c) (Unichain Sepolia)
-- Ezra claims the gift: [0xd3eb522d…742406](https://sepolia.basescan.org/tx/0xd3eb522dec85532a727e01b0b3db5387abedfe3901b07ec2c2daafe70b742406) (Base Sepolia)
-- origin: declare split: [0xf7533acd…0b7f21](https://sepolia.basescan.org/tx/0xf7533acdbd0d19377e4316140ee797f5399060dfc5e0d0536a702eafe50b7f21) (Base Sepolia)
-- naive market liquidates Chidi: [0xad7cce9e…23b0da](https://sepolia.basescan.org/tx/0xad7cce9e001c8c65a3f63f3809574ceea6d16b701e7ced6bdd35f228b623b0da) (Base Sepolia)
+### THE DEMO: one record date, five people — `demo-five-1796426699.json`
+- origin: declare dividend (Base): `0x004eb3b3aef152b10ab6b7a9b86c2ccd3b56882ecf0abae226d28f1459e80af7` (chain not resolved)
+- Alice bridges before the record date (Base): `0x71eb03ad7fc2c125d5b4535d684165667818835ba887aa36900d6a73b3535ac6` (chain not resolved)
+- callback: pay on Base (Bob's Aave repay inside): `0x7fd8257a3233bdbaad2899ab8413040051536b2e8d01b2d754b31ee22dcfcbc7` (chain not resolved)
+- callback: pay on Unichain (Alice): `0x5266dd601c36eb7dfdc6dff8aebe3f08b1928cabb22e61545e57622e822d9140` (chain not resolved)
+- Ezra claims the gift: `0xfd0024d1b186ef28d57eec053dec855452c858dd12e6df28c4fe0b01f09c9191` (chain not resolved)
+- origin: declare split: `0x63b9fa4d5a99995d4e9bc59605e55b16aa3344087fccaf5971301402b2883114` (chain not resolved)
+- naive market liquidates Chidi: `0xafd8a62bcc1399aeef8e2cc3dae274f6cc170d8af83a7d3cb02572268925f4c6` (chain not resolved)
 
 ### Bridge with delivery delay — `phase1-bridge-1796071470.json`
 - origin: burn (Base): [0xe34f3f76…ef59b5](https://sepolia.basescan.org/tx/0xe34f3f768671a46ab45175457e1306a37e650c93abd6d6a27b87388281ef59b5) (Base Sepolia)

@@ -338,3 +338,13 @@ Lesson: every Reactive contract on the path (Register, Watchdog) must be funded 
 
 ## 2026-12-05 — Funding guard before live runs
 `demo-five.sh` now refuses to start unless the Register (>= 3 lREACT) and Watchdog (>= 1 lREACT) have no debt and enough credit at `0x8888…8888` (`MIN_RESERVE`, `MIN_RESERVE_WD`). Checked: it refuses the kTSLA stack (Watchdog 0.34).
+
+## 2026-12-05 — Full five-person run with split, end to end (kAMZN)
+Maris sent 0.40 Sepolia ETH to the deployer. Faucet 0.15 -> lREACT (0x5434b4a92313a30d6aae6980d3e7f6148c959170c76daf1b9f255a94329cfc22), Lasna 0.65 -> 16.40.
+**Deploy kAMZN** (`evidence/deploy-asset-kamzn.json`, Register 0xcDacd5D32B0B8e4b59e4331eeA51b321bE3b1D4B) with every fix (`syncPaid`, `reAck` checked in deployed bytecode); deposits via `0x8888…8888`: Register 8, Watchdog 2 (1.99 after setup), agent 1. Registered in KarryrAssetRegistry (assetCount 5).
+**Live run** (`evidence/demo-five-1796426699.json`): the session was interrupted mid-run but the script kept going and finished.
+- Dividend 1 CLOSED, 1320/1320 kUSD. Alice: naive snapshot pays 0, KARRYR paid 50 on Unichain. Bob: Aave debt 100.000002 -> 50.000008. Dami 40 via vesting. Ezra 20 after claiming. Ex-dividend repricing sent.
+- Chidi's 10-for-1 split DONE: multiplier 1e19 on Register, Base and Unichain; both stocks unpaused. KARRYR collateral value 10,000 -> 10,000 kUSD and liquidation reverted; the naive market's value 9,950 -> 995.
+- Invariant holds. Register reserves 5.90 lREACT after the run (about 2.1 used).
+- Mistake: I restarted the script thinking the first copy had died; the duplicate declared dividend 2, which the Register refused (reason 1, overlapping dividend) — the guard working. Duplicate stopped.
+**Gate: PASSED** — dividend, cross-chain payment tracking, ex-date and split complete live on one stack.

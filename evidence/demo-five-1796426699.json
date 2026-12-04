@@ -1,0 +1,331 @@
+{
+  "scenario": "demo-five-people",
+  "deployment": "evidence/deploy-asset-kamzn.json",
+  "dividendId": 1,
+  "splitId": 3,
+  "amountPerShare": 500000,
+  "recordTime": 1796426699,
+  "payTime": 1796426759,
+  "wallClockSeconds": 739,
+  "addresses": {
+    "alice": "0x7D916FAcC556F88F89a78c7e6AFD6F513F231d90",
+    "bob": "0x15149c01d7CAAbA5737f9e87494E762a43e15F3D",
+    "dami": "0x14B175e5705E98AF6F23125a6E97614A601d8d15",
+    "ezra": "0xF94F90E15f7114c2c4b931A0097f9Ef3d7A22789",
+    "chidi": "0x53aa3cBf7797b2213A694ba41F1757B225F4630A",
+    "giftHeld": "0x40a965C92024F01f90A6623E46b6c3Cf834218dC",
+    "register": "0xcDacd5D32B0B8e4b59e4331eeA51b321bE3b1D4B"
+  },
+  "txs": {
+    "poolSeedBase": "0xe255acafecb709aaf89a6cbfe5c153b8225b82afbe7a3c3943c739038df501a2",
+    "poolSeedUni": "0xad34c2c3affadd651eb6ae35af7c20be750367675c06bba7a3ea605b331260a9",
+    "poolSeedBridge": "0x6e15306e7d04ae23b8c70db3fb2c73871ea38f792d68c2aa196f8d15684272b6",
+    "issueAlice": "0xcc933a3fc8855ed0a9d5d0c76bc9f47d64e5d75a9ce7f29db8422a83a71fd897",
+    "issueBob": "0x7bc0b40a2d05fc0d7d66ccb2e976dafd8e717f8bc9c1b2a01aab3b45c998ba94",
+    "bobAaveSupply": "0xe298918fb5e2d5bdeccca4f65045eea87623bd1486d109c80956af8ba9c70d0b",
+    "bobAaveBorrow": "0x6cdf10f9c1ea5eab91adbdea40eba53f3f8c9c95ea31d0d02b87f47905215097",
+    "bobDeposit": "0xf8e8a651dcd163a4267ea6440496988c9cdab1b461b9ea9f5810a82416177fef",
+    "bobMandate": "0x69bf0abcce3e94afe7f2656b823c59981b79b955442721fbc1529866839cbbcc",
+    "damiGrant": "0xcd33561c5414eec8e125f724b05cc73905a6c1cf167505e70af07212d8b67f21",
+    "ezraGift": "0x91b4303b1fb9bf464be4f8f8775d9406cf4fbca589949caee9f1315b5ad49a78",
+    "declareDividend": "0x004eb3b3aef152b10ab6b7a9b86c2ccd3b56882ecf0abae226d28f1459e80af7",
+    "aliceBridge": "0x71eb03ad7fc2c125d5b4535d684165667818835ba887aa36900d6a73b3535ac6",
+    "payBase": "0x7fd8257a3233bdbaad2899ab8413040051536b2e8d01b2d754b31ee22dcfcbc7",
+    "payUni": "0x5266dd601c36eb7dfdc6dff8aebe3f08b1928cabb22e61545e57622e822d9140",
+    "ezraCommit": "0xb0f288020e2cca049e8c6f203e6fdf1db58e0e11db22408241b6a55924e60490",
+    "ezraClaim": "0xfd0024d1b186ef28d57eec053dec855452c858dd12e6df28c4fe0b01f09c9191",
+    "issueChidi": "0xe941f906fd9d7d982a4c21759465f1389e9f6daf1b378f20280c3484bd94ea84",
+    "chidiDepositKarryr": "0xeffde22c78c4399c877f71646ea4737aef41b332267c110c6c41cc84c568b828",
+    "chidiDepositNaive": "0x5a7ed1304b304d4d3e32099b09512ba7fdfc77200ab073b21d9c5e6fe9d00ab5",
+    "chidiBorrowKarryr": "0x6c06f196f8c3d53bf8ffaa14ee1823d37a45ca1d97d992b312cfd60bad2f7adb",
+    "chidiBorrowNaive": "0x3ca0ddfd24cf7cbb86599dab7493baa1f2f5229173b3b87f0808ebefdd85ad3e",
+    "declareSplit": "0x63b9fa4d5a99995d4e9bc59605e55b16aa3344087fccaf5971301402b2883114",
+    "naiveLiquidation": "0xafd8a62bcc1399aeef8e2cc3dae274f6cc170d8af83a7d3cb02572268925f4c6"
+  },
+  "aliceBridgeTime": 1796426694,
+  "people": {
+    "alice": {
+      "naiveSnapshotRaw": {
+        "base": "0",
+        "unichain": "0"
+      },
+      "naivePays": "0",
+      "karryrEntitlementUni": "50000000",
+      "received": "50000000"
+    },
+    "bob": {
+      "entitlement": "50000000",
+      "lendingContractEntitlement": "0",
+      "aaveVariableDebtBefore": "100000002",
+      "aaveVariableDebtAfter": "50000008",
+      "aaveRepayInPayTx": "100000000"
+    },
+    "dami": {
+      "entitlement": "40000000",
+      "vestingContractEntitlement": "0",
+      "received": "40000000"
+    },
+    "ezra": {
+      "heldEntitlement": "20000000",
+      "receivedAfterClaim": "20000000",
+      "sharesAfterClaim": "40000000000000000000"
+    }
+  },
+  "chidi": {
+    "karryrCollateralValueBefore": "10000000000",
+    "karryrCollateralValueAfter": "10000000000",
+    "naiveCollateralValueBefore": "9950000000",
+    "naiveCollateralValueAfter": "995000000",
+    "karryrLiquidateRevert": "0xda1dae0c"
+  },
+  "exDividend": [
+    {
+      "pool": "0x6Ba337d6D4B27219364582b6520cad9efE864D67",
+      "tx": "0xa5a1be5e4a92faef407532c9245e699f31d3e2c48c3c5e538016ec0b4e60c6a9",
+      "actionId": 1,
+      "amountPerShare": 500000,
+      "cashRemoved": 500000000,
+      "priceAfter": 99500000
+    },
+    {
+      "pool": "0x099ea8737f0e7998a1787b34F1Ee9d9c7DE76745",
+      "tx": "0x63ccd62812f117deef48eb81b7e3dbcdc4f3a7185170226b16f464666bccf352",
+      "actionId": 1,
+      "amountPerShare": 500000,
+      "cashRemoved": 500000000,
+      "priceAfter": 99500000
+    }
+  ],
+  "ledger": {
+    "invariant": [
+      {
+        "tx": "0xa389eaaee8f73af54ff64146cad1e60ff1a1e9b33a5c0e9f0c2fe56430daddd1",
+        "actionId": 0,
+        "supplyBase": "2000000000000000000000",
+        "supplyUni": "0",
+        "inTransit": "0",
+        "total": "2000000000000000000000",
+        "holds": true
+      },
+      {
+        "tx": "0x39885fc0a6ad708a92ca1afbca57dc7f4a0b38f6e5586657d6c25091aadab46f",
+        "actionId": 0,
+        "supplyBase": "1000000000000000000000",
+        "supplyUni": "0",
+        "inTransit": "1000000000000000000000",
+        "total": "2000000000000000000000",
+        "holds": true
+      },
+      {
+        "tx": "0x8308e010767dfacb4a610a1fe614515d18603922ffa526c3a1005dc531ba8c6f",
+        "actionId": 0,
+        "supplyBase": "1000000000000000000000",
+        "supplyUni": "1000000000000000000000",
+        "inTransit": "0",
+        "total": "2000000000000000000000",
+        "holds": true
+      },
+      {
+        "tx": "0x5686e53f3cd1c53bae15c82c6f3392f0a099a2a565d63c44b27c6a0db35367d3",
+        "actionId": 0,
+        "supplyBase": "1100000000000000000000",
+        "supplyUni": "1000000000000000000000",
+        "inTransit": "0",
+        "total": "2100000000000000000000",
+        "holds": true
+      },
+      {
+        "tx": "0xd6a9132b475a33209491432195f60ab0b6a24a9618b4824662f14e60fb850bb2",
+        "actionId": 0,
+        "supplyBase": "1200000000000000000000",
+        "supplyUni": "1000000000000000000000",
+        "inTransit": "0",
+        "total": "2200000000000000000000",
+        "holds": true
+      },
+      {
+        "tx": "0x73d6b6c6438f8156db1c191a512538b11c643f6badfaefe31f4d405f6c8fad57",
+        "actionId": 0,
+        "supplyBase": "1320000000000000000000",
+        "supplyUni": "1000000000000000000000",
+        "inTransit": "0",
+        "total": "2320000000000000000000",
+        "holds": true
+      },
+      {
+        "tx": "0xbe73df3c49fa3a361143b43ccfe37108bccbb7cae592031e1de7bee741d007e8",
+        "actionId": 0,
+        "supplyBase": "1420000000000000000000",
+        "supplyUni": "1000000000000000000000",
+        "inTransit": "0",
+        "total": "2420000000000000000000",
+        "holds": true
+      },
+      {
+        "tx": "0x0b247854e510eb586d4e7b62cea9e8d23fb6a022070a87262d7c0cb617515078",
+        "actionId": 0,
+        "supplyBase": "1520000000000000000000",
+        "supplyUni": "1000000000000000000000",
+        "inTransit": "0",
+        "total": "2520000000000000000000",
+        "holds": true
+      },
+      {
+        "tx": "0x8b9988b696b3696f27db3241cb0faa2f182c81f031e3986a6a5a9dac4680a39c",
+        "actionId": 0,
+        "supplyBase": "1640000000000000000000",
+        "supplyUni": "1000000000000000000000",
+        "inTransit": "0",
+        "total": "2640000000000000000000",
+        "holds": true
+      },
+      {
+        "tx": "0x3cbffbd154f584b4ae8390fbe7f0d09096731340ce5c8b457f77f90ccd2aa31d",
+        "actionId": 0,
+        "supplyBase": "1540000000000000000000",
+        "supplyUni": "1000000000000000000000",
+        "inTransit": "100000000000000000000",
+        "total": "2640000000000000000000",
+        "holds": true
+      },
+      {
+        "tx": "0x6922faad02c5a21c4194299209f22a2b7541f10b8159ce204251c49d1a1012a0",
+        "actionId": 0,
+        "supplyBase": "1540000000000000000000",
+        "supplyUni": "1100000000000000000000",
+        "inTransit": "0",
+        "total": "2640000000000000000000",
+        "holds": true
+      },
+      {
+        "tx": "0xfe15d1dba707eaa9f6e38cfebd8cbda9483a33a43adf091c78c43d6aa91b81b9",
+        "actionId": 0,
+        "supplyBase": "1440000000000000000000",
+        "supplyUni": "1100000000000000000000",
+        "inTransit": "100000000000000000000",
+        "total": "2640000000000000000000",
+        "holds": true
+      },
+      {
+        "tx": "0x88244ef701009d6de99ef690dad8f9f18b8fc261f28c07cb5f6fcb9739c92777",
+        "actionId": 1,
+        "supplyBase": "1540000000000000000000",
+        "supplyUni": "1000000000000000000000",
+        "inTransit": "100000000000000000000",
+        "total": "2640000000000000000000",
+        "holds": true
+      },
+      {
+        "tx": "0x6c25e21e55d179b97b00a3170ced4c8e4ee83b70d291130380cc6ea41185d951",
+        "actionId": 0,
+        "supplyBase": "1440000000000000000000",
+        "supplyUni": "1200000000000000000000",
+        "inTransit": "0",
+        "total": "2640000000000000000000",
+        "holds": true
+      },
+      {
+        "tx": "0x46ec74880fa2104c78d0be132da163147e8c7c62363bf84eced6e8b02da46f6a",
+        "actionId": 0,
+        "supplyBase": "1640000000000000000000",
+        "supplyUni": "1200000000000000000000",
+        "inTransit": "0",
+        "total": "2840000000000000000000",
+        "holds": true
+      }
+    ],
+    "dividendBalance": [
+      {
+        "tx": "0x88244ef701009d6de99ef690dad8f9f18b8fc261f28c07cb5f6fcb9739c92777",
+        "actionId": 1,
+        "total": "1320000000",
+        "allocated": "1320000000",
+        "withheld": "0",
+        "residual": "0"
+      }
+    ],
+    "dividendStates": [
+      {
+        "tx": "0x3a80248f8e122a5f3416a9a0a3fa9e331a1669147bbaa548c8d5f6fe6159c8f4",
+        "actionId": 1,
+        "state": 1
+      },
+      {
+        "tx": "0x88244ef701009d6de99ef690dad8f9f18b8fc261f28c07cb5f6fcb9739c92777",
+        "actionId": 1,
+        "state": 2
+      },
+      {
+        "tx": "0x14fce801efeab5ae0bed8fc923283a66702b5f78007b49d79a1a2b66fa17e937",
+        "actionId": 1,
+        "state": 3
+      },
+      {
+        "tx": "0x78ddc4c5981c797f63e32ee20fa5b060bcabe72912dcbfc40b6d5acffd34e7ae",
+        "actionId": 1,
+        "state": 4
+      },
+      {
+        "tx": "0x4715eb0b19837951b08b1d3995aff26d63781e04efb5fbbea60f275d7faab13d",
+        "actionId": 1,
+        "state": 5
+      }
+    ],
+    "splitStates": [
+      {
+        "tx": "0xfd64aab1f1ea72421dc88a9c63a640053019f42cdca6432b66936b14e64e4682",
+        "actionId": 3,
+        "state": 1
+      },
+      {
+        "tx": "0x17539e81696e9d92513796ca3e5f14f294173558ef0cd2e4ae55bd70eff55d54",
+        "actionId": 3,
+        "state": 2
+      },
+      {
+        "tx": "0x53d3df6ee4d38b9da5b8fbffa308f7742060fb45e5f202ca00ada28d9b36a850",
+        "actionId": 3,
+        "state": 3
+      },
+      {
+        "tx": "0xc2fbef52023ebccbe199c445ea123422bbfafc80762cbadd0e13cc9ecb420a22",
+        "actionId": 3,
+        "state": 4
+      },
+      {
+        "tx": "0xd6e4704bd8a837ebba2e33d7cc0006f83e30f7fba930cf2fb884303385f91638",
+        "actionId": 3,
+        "state": 5
+      },
+      {
+        "tx": "0x11c97139427f5accc9f10bc55f6e78943e3586830d3860f8b551a346a3abefec",
+        "actionId": 3,
+        "state": 6
+      }
+    ],
+    "invariantHoldsAtEnd": true
+  },
+  "verifiedOnChainAfter": {
+    "register": "0xcDacd5D32B0B8e4b59e4331eeA51b321bE3b1D4B",
+    "dividend1": {
+      "state": 5,
+      "allocatedRaw": 1320000000,
+      "paidRaw": 1320000000
+    },
+    "split3": {
+      "state": 6,
+      "registerMultiplier": "1e19",
+      "baseStock": {
+        "multiplier": "1e19",
+        "paused": false
+      },
+      "unichainStock": {
+        "multiplier": "1e19",
+        "paused": false
+      }
+    },
+    "invariantHolds": true,
+    "registerReservesAfter": "5.904 lREACT",
+    "duplicateRun": "A second copy of the script was started by mistake while this run was still going; it declared dividend 2 (0xf68ba22d0a1e00e4e82a8c62ec74632cd4629876b52598f6c8a13952aab41328), which the Register refused (DividendRejected reason 1: another dividend was before its cut). That copy was stopped."
+  }
+}

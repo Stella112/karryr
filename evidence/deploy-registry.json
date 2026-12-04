@@ -22,6 +22,11 @@
       "symbol": "kTSLA",
       "file": "deploy-asset-ktsla.json",
       "tx": "0xb83ed90648a5fe8b178d3baef8e4c7bac15a6fe137e60bfaaad52f1c42164241"
+    },
+    {
+      "symbol": "kAMZN",
+      "file": "deploy-asset-kamzn.json",
+      "tx": "0x47caafa3df33eea33bf19724442d53b43be71cbf527031e1abd4ad83b972e594"
     }
   ]
 }
