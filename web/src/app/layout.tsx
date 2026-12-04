@@ -17,6 +17,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <Link href="/">Ledger</Link>
             <Link href="/holder">Holder</Link>
             <Link href="/issuer">Issuer</Link>
+            <Link href="/rates">Rate lock</Link>
             <Link href="/evidence">Evidence</Link>
             <Link href="/demo">Demo control</Link>
           </nav>

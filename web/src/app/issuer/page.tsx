@@ -4,6 +4,7 @@ import { current } from "@/lib/evidence";
 import { CHAIN_NAME, short } from "@/lib/explorer";
 import { SPLIT_STATE, STATE, fmt, payoutAbi, registerAbi } from "@/lib/reads";
 import Declare from "./declare";
+import Recovery from "./recovery";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +58,8 @@ export default async function Issuer() {
         running each one, read from chain now.
       </p>
       <Declare issuer={d.issuer.address} owner={owner} />
+      <FundingStatus d={d} />
+      <Recovery base={{ stock: d.baseSepolia.stock, bridge: d.baseSepolia.bridge }} uni={{ stock: d.unichainSepolia.stock, bridge: d.unichainSepolia.bridge }} />
       {actions.length === 0 && <p className="small">No actions declared on this deployment yet.</p>}
       {actions.map((a) => (
         <section key={String(a.id)}>
@@ -107,5 +110,28 @@ export default async function Issuer() {
         </section>
       ))}
     </>
+  );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function FundingStatus({ d }: { d: any }) {
+  const sysAbi = parseAbi(["function debt(address) view returns (uint256)"]);
+  const wdAbi = parseAbi(["function outageSince() view returns (uint256)"]);
+  const SYS = "0x8888888888888888888888888888888888888888" as Address;
+  const lc = client(LASNA);
+  const [rd, wdd, since] = await Promise.all([
+    lc.readContract({ address: SYS, abi: sysAbi, functionName: "debt", args: [d.lasna.register] }).catch(() => -1n),
+    lc.readContract({ address: SYS, abi: sysAbi, functionName: "debt", args: [d.lasna.watchdog] }).catch(() => -1n),
+    lc.readContract({ address: d.lasna.watchdog, abi: wdAbi, functionName: "outageSince" }).catch(() => 0n),
+  ]);
+  const ok = rd === 0n && wdd === 0n;
+  return (
+    <div className="card" style={{ margin: "12px 0" }}>
+      <div className="k">Reactive funding</div>
+      <p className={ok ? "ok" : "bad"} style={{ margin: "4px 0" }}>
+        {ok ? "Register and Watchdog funded (no debt)." : `In debt — Reactive drops events until it is paid. Register debt ${Number(rd) / 1e18} lREACT, Watchdog debt ${Number(wdd) / 1e18}.`}
+      </p>
+      {since > 0n && <p className="small warn">Watchdog funding alarm: outage since {fmt.time(since)}. Recover with the panel below after funding.</p>}
+    </div>
   );
 }

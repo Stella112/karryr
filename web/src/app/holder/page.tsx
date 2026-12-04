@@ -3,7 +3,7 @@ import { BASE, LASNA, UNI, client } from "@/lib/chains";
 import { current, hashesOf, index, load } from "@/lib/evidence";
 import { CHAIN_NAME, short, txUrl } from "@/lib/explorer";
 import HolderActions from "./actions";
-import { EV, erc20Abi, fmt, historyFromEvidence, latestLogs, ledgerAbi, lendingAbi, mandatesAbi, stockAbi } from "@/lib/reads";
+import { EV, SPLIT_STATE, STATE, erc20Abi, fmt, historyFromEvidence, latestLogs, ledgerAbi, lendingAbi, mandatesAbi, registerAbi, stockAbi } from "@/lib/reads";
 
 export const dynamic = "force-dynamic";
 
@@ -26,13 +26,35 @@ export default async function Holder({ searchParams }: { searchParams: Promise<{
       {addr && !ok && <p className="bad">Not an address.</p>}
       {d && (
         <details style={{ margin: "0 0 16px" }}>
-          <summary>Act with your wallet: deposit collateral, borrow, set a mandate</summary>
-          <HolderActions stock={d.baseSepolia.stock} lending={d.baseSepolia.lending} mandates={d.mandates?.address} />
+          <summary>Act with your wallet: bridge, collateral, borrow, mandates, claims destination</summary>
+          <HolderActions
+            base={{ stock: d.baseSepolia.stock, bridge: d.baseSepolia.bridge, lending: d.baseSepolia.lending, payout: d.baseSepolia.payout }}
+            uni={{ stock: d.unichainSepolia.stock, bridge: d.unichainSepolia.bridge, lending: d.unichainSepolia.lending, payout: d.unichainSepolia.payout }}
+            mandates={d.mandates?.address}
+            relay={d.crossChain?.relay}
+          />
         </details>
       )}
       {ok && d && <HolderData d={d} who={addr as Address} />}
     </>
   );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function upcomingActions(d: any) {
+  const issuerAbi = parseAbi(["function nextActionId() view returns (uint256)"]);
+  const next = await client(BASE).readContract({ address: d.issuer.address, abi: issuerAbi, functionName: "nextActionId" }).catch(() => 1n);
+  const out: { id: number; kind: string; state: string; t1: bigint; t2: bigint }[] = [];
+  for (let i = Number(next) - 1; i >= 1 && out.length < 8; i--) {
+    const id = BigInt(i);
+    const [dv, sp] = await Promise.all([
+      client(LASNA).readContract({ address: d.lasna.register, abi: registerAbi, functionName: "divs", args: [id] }),
+      client(LASNA).readContract({ address: d.lasna.register, abi: registerAbi, functionName: "splits", args: [id] }),
+    ]);
+    if (sp[0] !== 0 && sp[0] < 6) out.push({ id: i, kind: `split ${sp[2]}-for-${sp[3]}`, state: SPLIT_STATE[sp[0]], t1: sp[4], t2: 0n });
+    else if (dv[0] >= 1 && dv[0] <= 4) out.push({ id: i, kind: "dividend", state: STATE[dv[0]], t1: dv[3], t2: dv[4] });
+  }
+  return out;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -97,8 +119,33 @@ async function HolderData({ d, who }: { d: any; who: Address }) {
         : Promise.resolve(null),
     ),
   );
+  // portfolio value: display shares (wallet + collateral, both chains) at the demo pool price + kUSD
+  const poolAbi = parseAbi(["function price() view returns (uint256)"]);
+  const prices = await Promise.all(
+    [[BASE, d.sync?.pool], [UNI, d.sync?.poolUni]].map(([c, pool]) =>
+      pool ? client(c as number).readContract({ address: pool as Address, abi: poolAbi, functionName: "price" }).catch(() => 0n) : Promise.resolve(0n),
+    ),
+  );
+  const value = rows.reduce((acc, r, k) => {
+    const sharesDisplay = r.disp + (r.coll * r.mult) / 10n ** 18n;
+    return acc + (sharesDisplay * (prices[k] as bigint)) / 10n ** 18n + r.kusd - r.debt;
+  }, 0n);
+  const upcoming = await upcomingActions(d);
   return (
     <>
+      <div className="grid">
+        <div className="card"><div className="k">Portfolio value (net of debt)</div><div className="v">{fmt.kusd(value)} kUSD</div>
+          <div className="small">kAAPL at the demo pool price on each chain + kUSD − KARRYR loan debt</div></div>
+      </div>
+      <h2>Upcoming corporate actions</h2>
+      {upcoming.length === 0 ? <p className="small">None pending on this deployment.</p> : (
+        <div className="scroll"><table>
+          <thead><tr><th>Action</th><th>Kind</th><th>State</th><th>Record / effective</th><th>Pay</th></tr></thead>
+          <tbody>{upcoming.map((u) => (
+            <tr key={u.id}><td>{u.id}</td><td>{u.kind}</td><td><span className="tag">{u.state}</span></td><td>{fmt.time(u.t1)}</td><td>{u.t2 ? fmt.time(u.t2) : "—"}</td></tr>
+          ))}</tbody>
+        </table></div>
+      )}
       <h2>Balances</h2>
       <div className="scroll">
         <table>
