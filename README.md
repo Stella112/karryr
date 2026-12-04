@@ -75,5 +75,17 @@ Deploying needs testnet funds on all three chains (Lasna lREACT via the Reactive
 
 ## Honest limits
 
+- **Capacity per dividend:** at most 16 holders and 20 beneficiaries (direct + custody) per chain, set by the 700k gas
+  budget per reaction. Over the limit, the Register refuses the dividend at the cut (state FAILED, nothing paid) —
+  observed live on `deploy-phase10-a.json`, dividend 5. Each five-person demo run therefore uses a fresh deployment.
+- **Reactive fees:** reactive contracts pay per reaction. A busy Register (bridges, transfers, Acks, 10-second ticks)
+  used 3–4 lREACT in a few hours. **While a reactive contract is in debt, Reactive drops the events it would have
+  delivered — they are not replayed after `SYSTEM.depositTo` pays the debt** (observed live on `deploy-phase10-c.json`:
+  8 bridge burns and 2 mints emitted during an outage never reached the Register; its Base supply mirror reads 1,428
+  against 1,420 on-chain, and those 8 transfers were never minted). The Register's own invariant still balances on its
+  mirror; the divergence would be caught at the next dividend by the Payout's re-verification against the chain
+  (`SupplyMismatch`, no Ack, dividend never opens) — a safe stop, but a stuck one. There is no replay path for a missed
+  origin event yet. Keep reactive contracts funded and watch `debt()`.
+
 Testnets only; kUSD is a demo stablecoin; the pool, orders, alerts and the USD router are labelled demos; the naive
 lending market is a control for comparison. Deviations from the brief are logged in `docs/BUILD_LOG.md`.

@@ -32,7 +32,7 @@ create() { # rpc contract args... → prints "address txhash"
   local out n
   for n in 1 2 3 4; do
     out=$(forge create "$c" --rpc-url "$rpc" --private-key "$K" --broadcast --json "$@" 2>&1) && break
-    echo "$out" | grep -q "nonce too low" || break; sleep 5
+    echo "$out" | grep -qiE "nonce too low|HTTP request failed|error sending request|timed out|connection|stream error|502|503|429" || break; sleep 6
   done
   local addr tx
   addr=$(echo "$out" | grep -o '"deployedTo": *"0x[0-9a-fA-F]\{40\}"' | grep -o '0x[0-9a-fA-F]\{40\}' | head -1)
@@ -44,7 +44,7 @@ send() {
   local out n
   for n in 1 2 3 4; do
     out=$(cast send "$@" --private-key "$K" 2>&1) && break
-    echo "$out" | grep -q "nonce too low" || break; sleep 5
+    echo "$out" | grep -qiE "nonce too low|HTTP request failed|error sending request|timed out|connection|stream error|502|503|429" || break; sleep 6
   done
   echo "$out" | grep -q '^status *1' || { echo "send failed: $out" >&2; exit 1; }
   echo "$out" | awk '/^transactionHash/{print $2}'

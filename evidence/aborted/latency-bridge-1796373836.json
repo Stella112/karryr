@@ -1,0 +1,269 @@
+{
+ "scenario": "latency-bridge-base-to-unichain",
+ "deployment": "deploy-phase10.json",
+ "register": "0xCC1bF560103AF20f8bAAdc35945Ac44f02868947",
+ "configuredDelay": 30,
+ "n": 20,
+ "complete": 9,
+ "clockBiasSeconds": {
+  "before": {
+   "base": -0.48,
+   "uni": -0.35,
+   "lasna": -1.19
+  },
+  "after": {
+   "base": 0.32,
+   "uni": -0.83,
+   "lasna": -1.82
+  },
+  "note": "chain head timestamp minus this machine's clock, sampled once per chain; block timestamps are whole seconds"
+ },
+ "hops": {
+  "A_origin_to_reaction (Base burn -> Lasna TransferQueued)": {
+   "n": 9,
+   "p50": 0.0,
+   "p95": 0.5999999999999996,
+   "max": 1,
+   "min": -1
+  },
+  "B_reaction_to_request (Lasna queued -> MintRequested; includes the configured delay)": {
+   "n": 9,
+   "p50": 33.0,
+   "p95": 39.0,
+   "max": 39,
+   "min": 30
+  },
+  "B_minus_delay (scheduling overhead beyond the delay)": {
+   "n": 9,
+   "p50": 3.0,
+   "p95": 9.0,
+   "max": 9,
+   "min": 0
+  },
+  "C_request_to_callback (Lasna MintRequested -> Unichain BridgeMint)": {
+   "n": 9,
+   "p50": 3.0,
+   "p95": 3.5999999999999996,
+   "max": 4,
+   "min": 2
+  },
+  "end_to_end (Base burn -> Unichain mint)": {
+   "n": 9,
+   "p50": 36.0,
+   "p95": 41.0,
+   "max": 41,
+   "min": 33
+  },
+  "end_to_end_minus_delay": {
+   "n": 9,
+   "p50": 6.0,
+   "p95": 11.0,
+   "max": 11,
+   "min": 3
+  }
+ },
+ "runs": [
+  {
+   "i": 0,
+   "recipient": "0x4FBbcbdEE04E641ec59f16eb2EC54BE380FD954E",
+   "transferId": "0x05e90cc6af875bff6440f35fd7dff942d212ebb58a6b0a64bbc855b841f67b94",
+   "burnTx": "0xac03418d26851eed958e87c6f708a25adf2248362f4774aa5c127a1b8c544350",
+   "t0": 1796373002,
+   "queuedTx": "0xc82183300280ec49c2f169716c2d6fa52c0ce1f94bf5c26589f26129ac7de3a7",
+   "t1": 1796373001,
+   "mintRequestTx": "0x486cf058eefa7c22ac1444fa93981992827e9ab5c7533c83afad50cd0be47018",
+   "t2": 1796373033,
+   "mintTx": "0x598e8b5b7d0f0051714f79c359fd51d66b38bffb806797321cff225e6a996751",
+   "t3": 1796373036
+  },
+  {
+   "i": 1,
+   "recipient": "0xBa2B7AEb6BD20e8d9667FA93f41247273A31CD93",
+   "transferId": "0xc43fcd9b3474ab18c89e85f2e757085a8fbb26df978bfd9813b9b1fbd540a991",
+   "burnTx": "0x098fd2440b441cd848f6a8c778d4e420ea428835017f19fe0ece1651bd413c9d",
+   "t0": 1796373009,
+   "queuedTx": "0x0fe26aa8248dc7d4b46853e977656a1c483f92ac81184176b9de1ef8cf1fa61e",
+   "t1": 1796373009,
+   "mintRequestTx": "0x8fcdf5c742cef886f284a29977e5dd15b84085749d4b0326862b9df3c0086d3a",
+   "t2": 1796373044,
+   "mintTx": "0x8df9de73ee65c91085e1492310e73352a536e2eee45771f8454e20c7f10f16c5",
+   "t3": 1796373047
+  },
+  {
+   "i": 2,
+   "recipient": "0xDaD3274dAea7008d7ac0F34cAD583E7e752E236B",
+   "transferId": "0x7bc2fa69c2b350781d13a546f9f004421ae8168c7c9f236b12a0857117f7e416",
+   "burnTx": "0xe7044c7a465853ca5455e9e930b30c26ddf4c4c7388cbab37c0fd4127845ec6f",
+   "t0": 1796373017,
+   "queuedTx": "0x93248caaeee4a1b5af282662859c50d26cf556957273349c3ded00cd9ec9f93c",
+   "t1": 1796373016,
+   "mintRequestTx": "0x6b47c83f3a3f3a079fcd4f3a1ca2107e9a42010d370bbc05dfecf812c622dd8b",
+   "t2": 1796373055,
+   "mintTx": "0xaa47d4abde0ad222f83e5be8c478af66d101372fdfb8fb5ad13057beadff87ca",
+   "t3": 1796373058
+  },
+  {
+   "i": 3,
+   "recipient": "0xF891f22DA4f63872e24aAfF66550fD60046D231e",
+   "transferId": "0x8cbcacd99091ec8c186e5a9ed9e4944882344a13550fd51fd7fe1cb9502ab2f9",
+   "burnTx": "0x7383bf25f942843233fa06cff36925674606f61d57e29c73917c40aceca6f330",
+   "t0": 1796373025,
+   "queuedTx": "0xb3b714ef54c0cfc18faf0c0c74eacd915970cd7fdc0d7f25aa4109bfaa8aadee",
+   "t1": 1796373025,
+   "mintRequestTx": "0x6b47c83f3a3f3a079fcd4f3a1ca2107e9a42010d370bbc05dfecf812c622dd8b",
+   "t2": 1796373055,
+   "mintTx": "0xddf8bb1628de1115222036dbff35456364298b2f65f73d85e54e6a00ea09e4f8",
+   "t3": 1796373059
+  },
+  {
+   "i": 4,
+   "recipient": "0x3ABDA918b9cb6dEC76e3A3e5e253aa4549270cd3",
+   "transferId": "0x50ad083010b662ba7ebdcf030b2127ae4ce9cf59b5e5f9616456b63f760bf66d",
+   "burnTx": "0x469daee4547b7670771ac42b8ebc26c53a71696e00b891a709ffca35959167f0",
+   "t0": 1796373033,
+   "queuedTx": "0x96c54e93e0566f04a97840a93bdba20719180046b43f6a40e4fef313b437ed47",
+   "t1": 1796373034,
+   "mintRequestTx": "0x21aa2e7e990c8f2901de992722815117efd4299249e47154ab26ce2b386f5ccb",
+   "t2": 1796373066,
+   "mintTx": "0xafc68464b6af9b83d33eb8465938377f05797888a42f5808e690b06c1e614029",
+   "t3": 1796373069
+  },
+  {
+   "i": 5,
+   "recipient": "0x044e9AC6514A0F532e598eA7Cfde5e92DB2f2031",
+   "transferId": "0xaaf21b853e7b00b42b68f9d394449dae365a44398382277bb592a9c5243ae028",
+   "burnTx": "0x86c54659fa9a79b3d1ce1e5f4b01ce02c03a234e8cbc4ca14a48ea646b57c13d",
+   "t0": 1796373041,
+   "queuedTx": "0x7c705f9ffb00dc74c0484fcee50806e6d24a4a1808bc65543df96e9f048ba9ce",
+   "t1": 1796373041,
+   "mintRequestTx": "0x8075e1e3eda425058afa455c2a36e8239de93853e54683ded1714737c7b11878",
+   "t2": 1796373077,
+   "mintTx": "0x4ef469f948e68221d029e2f65207f915276d4ba381e048191cd2d7c5a0cc29cc",
+   "t3": 1796373079
+  },
+  {
+   "i": 6,
+   "recipient": "0x894a956A5040bf5Cc6Acc16d44a8F623f146d76b",
+   "transferId": "0x4c174d71a6cfe2d71828895204ea66f6db51e132305b86fbe4f89e56f5ad7bc7",
+   "burnTx": "0x30da958559d705c22a88bbf80c2b7302f375aa42ef9a3d2110169a1eeb72857c",
+   "t0": 1796373049,
+   "queuedTx": "0xf0fe19972694bbd0c7f88f9fce5597f325dec4a45cb87b404b0e2cd813467f17",
+   "t1": 1796373048,
+   "mintRequestTx": "0xa86253a404fc746fbf262c7668b516226f28d71f21861217bbac9f2fe7e0ba16",
+   "t2": 1796373087,
+   "mintTx": "0xf2c19e308d6a24555a3e5f6693cc34263067efc36a08d6f7efff48054656d6ff",
+   "t3": 1796373090
+  },
+  {
+   "i": 7,
+   "recipient": "0x053b92A9B7ba680C8c54160081Dbf927EF64deEb",
+   "transferId": "0x294d49a231d98de3525d5eec09954453967129350d9738e750254f3a6edcb75c",
+   "burnTx": "0xd73c2dd6c508aff393ac8740d2bfb850bf960059a557a0571e70dfa1e3a99ddf",
+   "t0": 1796373057,
+   "queuedTx": "0xe2ffc1cf99aee9cc4c6530d7701851e4d72666ce4f5fa8917dd3b8004d738aad",
+   "t1": 1796373056,
+   "mintRequestTx": "0xa86253a404fc746fbf262c7668b516226f28d71f21861217bbac9f2fe7e0ba16",
+   "t2": 1796373087,
+   "mintTx": "0x92269a788efc084e9aba9791fdeba42820c4ac9ebe2ea644d08fe6a220aff910",
+   "t3": 1796373090
+  },
+  {
+   "i": 8,
+   "recipient": "0xEd4E2bc8eC7035698fE74d775b7b8C47eeF34a91",
+   "transferId": "0x906bb7cb453c5064096ad334ad7cab636b005ef912a5d053f219a1db0d590389",
+   "burnTx": "0x3ebe07ccce05a6fc1eba072b5550b7263ccfcbf44260c430b459dc0f345532a3",
+   "t0": 1796373064,
+   "queuedTx": "0x68beeefad13e3d0e7d76f6d893f5ef2d5e37beccaa05606057d44e8fbba74756",
+   "t1": 1796373064,
+   "mintRequestTx": "0x003c8538ee7b2b9fda4a1f297164ebbbed2c723f2687e819b9e2bfe731a34789",
+   "t2": 1796373097,
+   "mintTx": "0x0c4b15c04256e15b08f75191f11875cc9683e8c610a43d6fd2f8c2dad0126878",
+   "t3": 1796373100
+  },
+  {
+   "i": 9,
+   "recipient": "0xD47626dF73BB0635B85c405CeC1F349E78018769",
+   "transferId": "0xad478d5cbdb8163f186e5680e4cce77016f29d0d7610b24e71e9925989cf639b",
+   "burnTx": "0x18f6066c8f294b536c614f163777487f48f044699e7832ffb0ea4ee194dce17d",
+   "t0": 1796373072,
+   "queuedTx": "0x68db4e8674a3708db5dc25ae6b31d0e28f285bbc968b00ed7c5548adc51c903d",
+   "t1": 1796373071
+  },
+  {
+   "i": 10,
+   "recipient": "0x922f1d1621Ea371749449F97B8bce642135fd2FC",
+   "transferId": "0x17bbfc0674498f3551a3f46751af695362e55730db8aed759adb93ad423390a0",
+   "burnTx": "0x9e2f2eebbbceab3bfc5963933f3594039806666b1b92a21c9b1b91d5621a53c7",
+   "t0": 1796373080,
+   "queuedTx": "0x264757bcf8f69b05be9a661530c2bd1a5818ba5276ffc0654b3e0d45ca390901",
+   "t1": 1796373080
+  },
+  {
+   "i": 11,
+   "recipient": "0xca6aBB5c6d12356D46e639eb08a74BCBA5896B7f",
+   "transferId": "0xbc5835806385ceacc9c0e722d4ec69d141e85f5b946b0b8ac91914007e78bc0b",
+   "burnTx": "0x8728a84c2c6e72ae9150f4b22fceefc70288b10a0998299385eaadb1db18e15a",
+   "t0": 1796373088,
+   "queuedTx": "0x8bb068082f3347383e1c41b4890bd11c0172eadc7b928d5ea0e51c580414ae78",
+   "t1": 1796373088
+  },
+  {
+   "i": 12,
+   "recipient": "0x184e55a2dcF0AF00612E2b7bbafbFF1afc101cDA",
+   "transferId": "0x3acef60ea009fefbaf8f68dd07e708844a41afb9237ab6436b3ec6e4cf2a991b",
+   "burnTx": "0xc25fd6954d1a964ed2ae4201394b86bc6c6beeb076e3e5fd6c6f6db09fad6a0d",
+   "t0": 1796373097,
+   "queuedTx": "0x43ce5c5b29fb04bddeeb4b6f86e84153d725033e13e9367b74fb2398c0b5c022",
+   "t1": 1796373096
+  },
+  {
+   "i": 13,
+   "recipient": "0x7fDa983D5FB879D3f9525be5dE189A97D6874362",
+   "transferId": "0xe5ff3785d1ffe39b3f088490bd04377b5e10a5f7c1c61f1bac7190603954dbb7",
+   "burnTx": "0x5b97552a0c023a2173f6b45c573ec8454040cc84e3fab4b01c00a850d9706236",
+   "t0": 1796373104
+  },
+  {
+   "i": 14,
+   "recipient": "0x51741c2c041980B2A741AFc1954Fd91B6B8dBB6c",
+   "transferId": "0xc6f96a12a75f6ad8d2171d059c08ffb9d341ae19aa90b107b168978aafd7798f",
+   "burnTx": "0xa0d6e4612a9be3a209f7f518d54a6a61a99480ee5aa920380c91a85ae5db1046",
+   "t0": 1796373112
+  },
+  {
+   "i": 15,
+   "recipient": "0x933dED4b794416CBba505771Ea266cBa17640684",
+   "transferId": "0x37900f16319493d615aa75d0e80f8d760496ecad68d0e3b7eb0d7bf6f8cab204",
+   "burnTx": "0xb1e949d2bc6f00f06437d4bd5ed0fb7eeb3dc199df9a03b522d4299d9b4e2307",
+   "t0": 1796373120
+  },
+  {
+   "i": 16,
+   "recipient": "0xc935A74BCC335C2E92a10dB705B59671584A066C",
+   "transferId": "0xaba1c7ca37d93076737220c013315b2fc207a1923c4a5e34d9601ed76064a849",
+   "burnTx": "0x18289382307d445cf26c8307cf53cd76c61b71eafd12d336adc7e28993131077",
+   "t0": 1796373128
+  },
+  {
+   "i": 17,
+   "recipient": "0xdaD61Df1eBa0c1B322098B3ff5bcc5F1D1216a63",
+   "transferId": "0x16b63164be8999d6380d0ac5bcf008d045bbfe991df21d8209b0da6464f9e092",
+   "burnTx": "0x54909799ef220af0c2fafe5201ec1ddd3ad20194e25de6043ecec0e725607e89",
+   "t0": 1796373136
+  },
+  {
+   "i": 18,
+   "recipient": "0x7ADC617765A915e697B1437F13cEa287CacB36EE",
+   "transferId": "0xb0852ec3a4a12054bdaaf201077ea4aa43925d2d96b584bcaa21752c0d0b8e3e",
+   "burnTx": "0xafb996e334815cacec398d7b73bde8c6d15f9e2478bd9411839d2b02b17c2308",
+   "t0": 1796373145
+  },
+  {
+   "i": 19,
+   "recipient": "0xa4d404c525470a6189e0294b00228ebB77a827E9",
+   "transferId": "0x73a608e4bae7882f44a6c993a81ba38e8e3ae64a23d1f9dd8e35d7bb7e09bbd3",
+   "burnTx": "0x38a392279ab910f1528483b0e796113dfb35d4df67a23e0a9cbf65f4048f55a3",
+   "t0": 1796373154
+  }
+ ]
+}

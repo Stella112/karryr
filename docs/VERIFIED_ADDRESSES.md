@@ -66,6 +66,109 @@ Emitter `0x0000000000000000000000000000000000fffFfF` (LEGACY_SYSTEM_ADDR), 22151
 Both Controls' `_CALLBACK_SENDER` read back = Register ✅. Register funded via depositTo (tx 0xda2578109b296ca89dea2832648991ed3be67dbfad2b63290cb2a000a02a79b2), debt 0.
 Unused: two orphaned KarryrControl deploys on each of Base/Unichain from failed script runs (deployer nonces 7–8 Base, 1–2 Unichain); not referenced anywhere.
 
+### v10 — CURRENT (2026-12-04): three fresh deployments of `contracts/script/deploy-phase10.sh`
+
+**v10-c** — **current** (`deploy-phase10.json`): demo run 2 and the latency runs
+
+| Contract | Chain | Address |
+|---|---|---|
+| KarryrRegister | Lasna | 0xCC1bF560103AF20f8bAAdc35945Ac44f02868947 |
+| KarryrWatchdog | Lasna | 0x303f9645B1daCfE3A1Ea29BFbB3997c032759799 |
+| KarryrIssuer | Base Sepolia | 0x66D09390ecb0a58a93304601de774E3c059e1f2e |
+| control | Base Sepolia | 0x7087c47b53E5251b695635c1a87fa46bF0256243 |
+| stock | Base Sepolia | 0xe8A548b7F4751D964D4A82965f9DEC0407CfD5b3 |
+| bridge | Base Sepolia | 0x49dFD33608cd71c8190Fa48f01f004E414dA0460 |
+| kusd | Base Sepolia | 0xda748Ea0FDb4bB7f08aB45dcE643504AA2Acc32c |
+| payout | Base Sepolia | 0x16d269c58941037E4d5D5Ca5C5C60449caF8ed91 |
+| lending | Base Sepolia | 0x484BE6c61479e3263b608B426582C2226e220901 |
+| control | Unichain Sepolia | 0xd44b52acC35Fc72Cc3B7f352af85B342943324E4 |
+| stock | Unichain Sepolia | 0x3972603372863525A8718795de59E01B8ccc2547 |
+| bridge | Unichain Sepolia | 0xb8ceB216f7b2ebBF448AfcB88bA957A8399f96e7 |
+| kusd | Unichain Sepolia | 0x89DF0677426ea1A879e5bb11D4DEbA4ce80b8116 |
+| payout | Unichain Sepolia | 0x32a7C69f9852AaBe6Dc4e15c62AF2f943fddd63b |
+| lending | Unichain Sepolia | 0xC6a4Ba3378C0E312713FbD36b6cc316D5DA91599 |
+| pool | Base Sepolia | 0x2dE520075ed1D632efEdf0366569c03340cC3Fdb |
+| orders | Base Sepolia | 0xA7937B33Ac9C849D21a2469d4a097123DE147985 |
+| alerts | Base Sepolia | 0x895EC203A3603369F3cc5b8FAcbA5A09C1963dC3 |
+| optionsBase | Base Sepolia | 0x344F2c103f96DE0061f254471593c2042Ec38106 |
+| naiveLendingControlMarket | Base Sepolia | 0xFD366b64F946D82359bDC00Aa39Ea25074478849 |
+| poolUni | Unichain Sepolia | 0x428206Ff0a220600a90903A69F53606DD61Ac911 |
+| ordersUni | Unichain Sepolia | 0xc21E316D76A4F8B5CA7E3DB8f5D77169cc915016 |
+| alertsUni | Unichain Sepolia | 0x69f01E6aBC7a99815819c62B954fE4F63521543f |
+| optionsUni | Unichain Sepolia | 0x0CE49eacc89F06fB4473E94583310B3E501F9Dc9 |
+| vesting | Base Sepolia | 0x6511041ff8DC7948c43d7D5333D877Af02efaaeC |
+| claimLink | Base Sepolia | 0x4b30E5e69Cf5D2816FF7da6A510b93Ec79B5537c |
+| vault | Base Sepolia | 0x0205E47c1Ab554f350b2528F0274b62a5b7A2F79 |
+| mandates | Base Sepolia | 0x639FA412E073FaF486e9aD516c5B6a89c7c879f2 |
+
+**v10-b** — demo run 1
+
+| Contract | Chain | Address |
+|---|---|---|
+| KarryrRegister | Lasna | 0x9683F7a2671aa27a8391B799183B0D5B3aB92221 |
+| KarryrWatchdog | Lasna | 0x4E44ce0C16245Cd19432bF3E3a6835d7C251890b |
+| KarryrIssuer | Base Sepolia | 0x615290596A0A6587458861063a147764639CF635 |
+| control | Base Sepolia | 0x9c69E5430Da82E44B60510257c43Baf52E93a44E |
+| stock | Base Sepolia | 0xb4C1D7d82c0aA0A48CB9b66Ab978F187043933d7 |
+| bridge | Base Sepolia | 0x16b3223Cfd00E7eFb8a979A741BB4DCa90916814 |
+| kusd | Base Sepolia | 0xCbC3Fb60CAdFDfD0eF3185Db71c75C6bb7448035 |
+| payout | Base Sepolia | 0x3f9203706a43263F39f7eeDb1eb107B8A72290D6 |
+| lending | Base Sepolia | 0x97B0ae11dae71d5544e1475969A9ac55070c5837 |
+| control | Unichain Sepolia | 0x309469CaFB5d919a119B63d70fB6e6b1A7664899 |
+| stock | Unichain Sepolia | 0xE8aB1ec0a6ea6350c41Dd1aE194Ced4d0cADa56c |
+| bridge | Unichain Sepolia | 0xD630C9578e82ACCDeeae1ceFde356cB982f7C4Ea |
+| kusd | Unichain Sepolia | 0x093F83C689ab16C65F3202615De1DDecA0625AfF |
+| payout | Unichain Sepolia | 0xa3a462F61b05dDC391F03Ac8e51c6744aFCccc5e |
+| lending | Unichain Sepolia | 0x62563660dF76A58248CA2aDc2eDa2cF17a02f578 |
+| pool | Base Sepolia | 0x0f3dC4363F2ecC39626e3e1A59f9D4CB2f03eF01 |
+| orders | Base Sepolia | 0x304228395A2e0761c2DA97FCC79F717D7D24D79c |
+| alerts | Base Sepolia | 0xCc5f48759F8418b1f540465D9C935df2218F948A |
+| optionsBase | Base Sepolia | 0xAa6bC118Eed5622De921Edfb49dbed1Df245f5C2 |
+| naiveLendingControlMarket | Base Sepolia | 0xf00734E7d2413fe39028AE16eDE3eE6779989c37 |
+| poolUni | Unichain Sepolia | 0xd71e8115B51D1fC2C1D96D2e5CB30400F43C2bE7 |
+| ordersUni | Unichain Sepolia | 0x53BF59e41fA5a3D50aAb68bcd9d518da96C2dF8e |
+| alertsUni | Unichain Sepolia | 0xA6c708230D18099f4f75410A11dB68687423596D |
+| optionsUni | Unichain Sepolia | 0x0361018dc49C184Fca5dA384C222D8138e5b89f4 |
+| vesting | Base Sepolia | 0x73fa0c7cb9f4ce933DFaF3edEbCe31D1f8f387e3 |
+| claimLink | Base Sepolia | 0x240F46847EEf2775341028582847dc0CdFee25bc |
+| vault | Base Sepolia | 0x1701649a7E78078E0E7fe92adC257004435eee41 |
+| mandates | Base Sepolia | 0x79F9181Fb2B9a5F227E95770Fa0D62E1Bfb48450 |
+
+**v10-a** — dividends 1–4 and the refused dividend 5 (20-beneficiary cap)
+
+| Contract | Chain | Address |
+|---|---|---|
+| KarryrRegister | Lasna | 0xf4955efAfd9962ddd9c32f9F33dB425210985241 |
+| KarryrWatchdog | Lasna | 0xf1DfD7850251842B0C0bb170370aff89576be24E |
+| KarryrIssuer | Base Sepolia | 0xDaC920257D4b58Bf0C1bC5f656F2D030c1E43C45 |
+| control | Base Sepolia | 0x9d4C125e134e30953A24e7beb48e8bbA7253c36B |
+| stock | Base Sepolia | 0xf769Cde77a67d5A882C912384118c72ED6963435 |
+| bridge | Base Sepolia | 0xeBc9C57cc4F3C42A18066018270cDfeDb163ABAf |
+| kusd | Base Sepolia | 0x621488E22A0829a2b6C4BA2Dbd30201230b443ee |
+| payout | Base Sepolia | 0x6726E5105Cf49628BF01348d728e2a31026D2E3e |
+| lending | Base Sepolia | 0x2e0f32a47e6eAaA44569c7a1E6E57D39dA5084a0 |
+| control | Unichain Sepolia | 0x6A74827eAEF1d08b0c9F83375B7c92C0d7D51B7A |
+| stock | Unichain Sepolia | 0x93F7108681d330Afb1C78E85ba4B6BC57e7522Aa |
+| bridge | Unichain Sepolia | 0xe7A77e66e51198b254A5339e2367170CD919E9Cb |
+| kusd | Unichain Sepolia | 0xB2e3988890B992E9fa6A5aA04034A2c868b6D181 |
+| payout | Unichain Sepolia | 0x38FF35A6646D3302E86128114d1Be554115e871F |
+| lending | Unichain Sepolia | 0xBA2e321ca727a7Df2e8552d5E00aeecc39f4DF39 |
+| pool | Base Sepolia | 0xFFfB5DcBB907Ae921c0E64CE232EEe854c020De8 |
+| orders | Base Sepolia | 0xDA61e0481c214bF1ed48032485B9c6508CF736D4 |
+| alerts | Base Sepolia | 0x58047562cFF61097c2437Ba1b64d543427401356 |
+| optionsBase | Base Sepolia | 0xc14229995AD6432857Bab8D6F135790226899B8d |
+| naiveLendingControlMarket | Base Sepolia | 0x1B6F39Ee58d015c4a56022C8848470dCc4018f60 |
+| poolUni | Unichain Sepolia | 0x8aFdE307337Dc1b9bEbb1377Fc0A77b0E354693d |
+| ordersUni | Unichain Sepolia | 0x13687c4D333b79C35b77668aBa932FFC4A0453b4 |
+| alertsUni | Unichain Sepolia | 0x1f196eC043a2aE5859A363FbA16d59AdCC0F894A |
+| optionsUni | Unichain Sepolia | 0x7A0640c97Fb9bAB8686ad47220Cbc60360904387 |
+| vesting | Base Sepolia | 0xd4585334C8B58913C474f8D27D8C1a6564867409 |
+| claimLink | Base Sepolia | 0x331E43CB434934d7dddb95c10d7f4F8aD455479b |
+| vault | Base Sepolia | 0x22bBb94d52c6889b2A0dC065548866AFc108D1EF |
+| mandates | Base Sepolia | 0x977B4197Bd779A6e8eFEa7924307f5E9512c0661 |
+
+All verified with `cast code` after each deploy (29 contracts, all non-empty); split targets read back 5 on each chain; Register.isCustodian true for vesting, claim link, vault; Register.watchdog read back.
+
 ### P2 netting (2026-12-04) — `evidence/deploy-phase9-netting.json`
 | Contract | Chain | Address |
 |---|---|---|
@@ -82,7 +185,7 @@ Verified live: the agent's settle callbacks were accepted on both chains (BatchS
 Both verified live (deploy txs in the json; the agent's callbacks were accepted by the swap). Uses the v8 kUSD for margin.
 Aave `ReserveDataUpdated(address,uint256,uint256,uint256,uint256,uint256)` topic0 0x804c9b84…897a verified on the Base Sepolia pool (USDC reserve, topic1 = reserve address, roughly every 40–80 s on 2026-12-03).
 
-### Phase 8 v8 — CURRENT (2026-12-03) — full record in `evidence/deploy-phase8.json`
+### Phase 8 v8 — superseded (2026-12-03) — full record in `evidence/deploy-phase8.json`
 | Contract | Chain | Address |
 |---|---|---|
 | KarryrRegister | Lasna | 0x046c74B3fcfD2734dca9ac0c87bc1f50090A259B |

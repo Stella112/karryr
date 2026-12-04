@@ -12,6 +12,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 set -a; . <(tr -d '\r' < .env); set +a
+# Public RPCs drop connections now and then: retry any cast call that fails on the network (not on a revert).
+cast() {
+  local out rc n
+  for n in 1 2 3 4 5 6; do
+    out=$(command cast "$@" 2>&1); rc=$?
+    if [ $rc -eq 0 ]; then printf '%s\n' "$out"; return 0; fi
+    echo "$out" | grep -qiE "HTTP request failed|error sending request|dns error|timed out|connection|stream error|fork endpoint|502|503|504|429|nonce too low" || { printf '%s\n' "$out" >&2; return $rc; }
+    sleep $((n * 3))
+  done
+  printf '%s\n' "$out" >&2; return $rc
+}
 K=$DEPLOYER_PRIVATE_KEY; ME=$DEPLOYER_ADDRESS
 B=$BASE_SEPOLIA_RPC; U=$UNICHAIN_SEPOLIA_RPC; L=$LASNA_RPC
 J=${DEPLOY_JSON:-evidence/deploy-phase10.json}
@@ -45,7 +56,7 @@ cb() { cast call "$@" --rpc-url "$B" | awk '{print $1}'; }
 cu() { cast call "$@" --rpc-url "$U" | awk '{print $1}'; }
 pause() { timeout "$1" tail -f /dev/null || true; }
 newkey() { cast wallet new --json | python -c "import sys,json;d=json.load(sys.stdin)['data'];d=d[0] if isinstance(d,list) else d;print(d['address'],d['private_key'])"; }
-state() { cast call "$REG" "$DIVSIG" "$1" --rpc-url "$L" | head -1; }
+state() { cast call "$REG" "$DIVSIG" "$1" --rpc-url "$L" | awk 'NR==1'; }
 wait_state() { # id target timeout
   local end=$((SECONDS + $3)) st=0 last=-1
   while [ $SECONDS -lt $end ]; do st=$(state "$1"); [ "$st" != "$last" ] && echo "  lasna t=$(now "$L") dividend state=$st"; last=$st; [ "$st" -ge "$2" ] && return 0; pause 8; done
@@ -69,7 +80,7 @@ if [ "$(cb "$POOLB" "reserveShares()(uint256)")" = 0 ]; then
   tb "$SB" "approve(address,uint256)" "$POOLB" 1000$E18 > /dev/null; tb "$KB" "approve(address,uint256)" "$POOLB" 100000000000 > /dev/null
   LIQB=$(tb "$POOLB" "addLiquidity(uint256,uint256)" 1000$E18 100000000000); echo "base pool seeded $LIQB"
   SEEDB=$(tb "$BB" "bridge(uint256,uint256,address)" 1000$E18 1301 "$ME"); echo "bridge 1000 to the deployer on Unichain for the Unichain pool $SEEDB"
-  end=$((SECONDS + 300)); while [ $SECONDS -lt $end ] && [ "$(mint_seen "$ME")" = 0 ]; do pause 8; done
+  end=$((SECONDS + 2400)); while [ $SECONDS -lt $end ] && [ "$(mint_seen "$ME")" = 0 ]; do pause 8; done
   [ "$(mint_seen "$ME")" != 0 ] || { echo "pool seed mint did not land" >&2; exit 1; }
   tu "$KU" "mint(address,uint256)" "$ME" 100000000000 > /dev/null
   tu "$SU" "approve(address,uint256)" "$POOLU" 1000$E18 > /dev/null; tu "$KU" "approve(address,uint256)" "$POOLU" 100000000000 > /dev/null
@@ -108,7 +119,7 @@ ABR=$(txk "$AK" "$B" "$BB" "bridge(uint256,uint256,address)" 100$E18 1301 "$ALIC
 ABR_TS=$(cast block "$(cast receipt "$ABR" blockNumber --rpc-url "$B")" -f timestamp --rpc-url "$B")
 echo "alice bridges 100 to Unichain at $ABR_TS (record time $RT): $ABR"
 [ "$ABR_TS" -le "$RT" ] || { echo "alice's burn landed after the record time; rerun with a larger LEAD" >&2; exit 1; }
-wait_state "$AID" 5 900
+wait_state "$AID" 5 2400
 
 # naive snapshot: Alice's raw balance on both chains at the record time
 NAIVE_A_BASE=$(cb "$SB" "rawBalanceAt(address,uint256)(uint256)" "$ALICE" "$RT"); NAIVE_A_UNI=$(cu "$SU" "rawBalanceAt(address,uint256)(uint256)" "$ALICE" "$RT")
@@ -169,13 +180,13 @@ EFF=$(( $(now "$B") + 90 ))
 SPL=$(tb "$ISS" "declareSplit(uint256,uint256,uint256)" 10 1 "$EFF")
 SID=$(cast receipt "$SPL" --rpc-url "$B" --json | python -c "import sys,json;print(int(json.load(sys.stdin)['logs'][0]['topics'][1],16))")
 echo "declared split $SID 10-for-1 effective $EFF ($SPL)"
-end=$((SECONDS + 600)); SST=0
-while [ $SECONDS -lt $end ]; do SST=$(cast call "$REG" "splits(uint256)(uint8,uint8,uint64,uint64,uint64)" "$SID" --rpc-url "$L" | head -1); [ "$SST" -ge 6 ] && break; pause 8; done
+end=$((SECONDS + 2400)); SST=0
+while [ $SECONDS -lt $end ]; do SST=$(cast call "$REG" "splits(uint256)(uint8,uint8,uint64,uint64,uint64)" "$SID" --rpc-url "$L" | awk 'NR==1'); [ "$SST" -ge 6 ] && break; pause 8; done
 [ "$SST" = 6 ] || { echo "split not done ($SST)" >&2; exit 1; }
 V1K=$(cb "$LB" "collateralValue(address)(uint256)" "$CHIDI"); V1N=$(cb "$NAIVE" "collateralValue(address)(uint256)" "$CHIDI")
 tb "$KB" "mint(address,uint256)" "$ME" 4000000000 > /dev/null; tb "$KB" "approve(address,uint256)" "$NAIVE" 4000000000 > /dev/null
 NLIQ=$(tb "$NAIVE" "liquidate(address)" "$CHIDI"); echo "naive market liquidates chidi $NLIQ"
-KLIQ=$(cast call "$LB" "liquidate(address)" "$CHIDI" --from "$ME" --rpc-url "$B" 2>&1 | grep -o '0x[0-9a-f]\{8\}' | head -1 || true)
+KLIQ=$(cast call "$LB" "liquidate(address)" "$CHIDI" --from "$ME" --rpc-url "$B" 2>&1 | grep -o '0x[0-9a-f]\{8\}' | awk 'NR==1' || true)
 echo "KARRYR liquidate(chidi) reverts with $KLIQ (Healthy() = $(cast sig 'Healthy()'))"
 
 echo "== ledger"

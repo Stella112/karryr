@@ -223,3 +223,50 @@ Maris: "Build netting first".
 - Base settle 0x6ff9619cd26ea7f5b8e11b6771dcaf51b7e287b639b3209df8b7bff3f3c87b13: outgoing 150 settled, paid the issuer 100, float +50. Unichain settle 0x1102930a2263180e40b444e4fec3187944985b91336929db2569d7305cae1bd5: outgoing 100 settled, paid the holder 150, float -50.
 - Floats: Base 1,000 -> 1050; Unichain 1,000 -> 950. Holder received 150 kUSD on Unichain; issuer on Base -150 +100 = -50 (1149.254438 -> 1099.254438).
 **Result:** 250 kUSD of gross transfers settled with 50 kUSD of cross-chain liquidity: only the difference moved. All three P2 items are now built and run live.
+
+## 2026-12-04 — Description match + the five-person demo (v10)
+Maris: "build it to match the description, build what is left".
+**Built (tests: 118/118 across 11 suites, Phase10 6 new):**
+- Register: Cron100 (~2 min, topic verified on Lasna in Phase 0) while waiting, Cron10 within 240 s of the cut / ex-date / pay / split step or while a bridge mint is queued, off when idle (`cronMode`). Ex-date command to **both** chains. Every command emits `CommandIssued(commandId, chainId, epoch, seq)` (epoch = action, seq per chain); duplicates still dedupe on commandId. Register trimmed to 23.8 KB (unused views internalized / removed).
+- `KarryrOptions` (DEMO covered calls), rescaled on split (amount x num/den, strike x den/num), paused between prepare and resume; on both chains.
+- Mandates on other income: `KarryrMandates.setIncomeSource`; `KarryrRateSwap.setMandates` routes a position owner's net settlement through their mandate (rate lock linked to mandates).
+- v10 deploy: KarryrPool / Orders / Alerts / Options on Unichain too; both Controls get 5 split targets and their own ex-date pool.
+- Frontend: holder wallet actions (approve, deposit collateral, borrow, set/clear mandate); issuer "download paid-versus-owed CSV" (`/api/report`, checked against v8: owed 550 = paid 550 = Register allocated 550).
+- `contracts/script/scenario/demo-five.sh`: the five-person demo on one record date.
+**Findings during the live demo:**
+- **Reactive fees:** an active Register burns lREACT fast (each reaction costs; Cron10 ticks every 10 s). v10's first Register (4 lREACT) and Watchdog ran dry within hours; Reactive then stops delivering (dividend 4 sat at OPEN ~7 h) until `depositTo` pays the debt (top-ups 0xa0f62441…4b6e Watchdog 1.5, 0xdebae8bf…f2e5 Register 3). Lesson recorded in IDEAS (monitor debt; budget per reaction).
+- **Unichain delivery lag:** one fund callback to Unichain took ~15–20 min to arrive (Ack came late; the Watchdog did not need to resend). Demo waits raised to 40 min.
+- **Capacity limit (by design):** dividend 5 on the first v10 deployment (`deploy-phase10-a.json`) was refused at the cut — the supply invariant held, but Base had more than MAX_ENTRIES_PER_CHAIN = 20 beneficiaries after four interrupted demo attempts — state FAILED, no command sent, no money moved. A deployment therefore holds one five-person demo; each run below used a fresh deployment.
+- Script failures (no on-chain effect): RPC drops (retry wrapper added), SIGPIPE from `| head`, short waits.
+**The demo — two clean runs in a row, each on a fresh deployment, no manual fixes:**
+- `deploy-phase10-b.json` Register 0x9683F7a2671aa27a8391B799183B0D5B3aB92221; dividend 1, record 1796371710:
+  - Alice bridged at rt-5 s (0x4879bee04a3765f4b007693adcc50f30aa6bb733a4ebaf0dc0f04363b5e81d6f): naive snapshot raw on both chains at rt = 0 + 0 -> pays 0; KARRYR paid 50 kUSD on Unichain (0x18b9fa5f429b49a2dc3f68ca5a3f993f248650b5ef07ff1a1bf8c4f982490086).
+  - Bob: entitlement 50 kUSD, lending contract 0; Aave Repay in the pay tx 50 USDC; variable debt 100.000001 -> 50.000007 (0xe312948783a510913adbddfa02472c9795a9bad6144735a2980eef36f5c082bd).
+  - Dami 40 kUSD (vesting contract 0); Ezra's gift held 20 -> delivered on claim 20 (0x102614683028aa6d3463f4d80484a17eb16e5102a7ac02f4f7eda220a74dc0bb).
+  - Chidi, split 2 10-for-1 (0x5f882a2875da03fa68a241a151fa13cf57c37e4810df97549702fa4a0c68e447): KARRYR collateral value 10000 -> 10000, liquidate reverts 0xda1dae0c (Healthy()); naive 9950 -> 995, liquidated (0xb2c27531b57cb83c63d44819e062b32f72e25fa0cfe43f289325a97685f19ba8).
+  - Ex-date on both chains: 0xf1bcfba616cb072e024d8f71c2173c06d791ca26448db500756f36095af86e77 price -> 99.5, 0x815bbc93b3e3d7dc2c00810d4a246e8dc4aa54ca7af47e38e471276772eaddec price -> 99.5.
+  - Ledger: 10 Invariant events, all hold: True; DividendBalance total 1160 = allocated 1160 + withheld 0 + residual 0; dividend states [1, 2, 3, 4, 5], split states [1, 2, 3, 4, 5, 6].
+- `deploy-phase10-c.json` Register 0xCC1bF560103AF20f8bAAdc35945Ac44f02868947; dividend 1, record 1796372629:
+  - Alice bridged at rt-8 s (0x2604f1079d2d785d7ad36519a7ba0cbdc15f832b1c1c120d1d086282b72312ce): naive snapshot raw on both chains at rt = 0 + 0 -> pays 0; KARRYR paid 50 kUSD on Unichain (0xc21cdb8c4099657dd5acd77117ba81a4f000841a97f6e2559f3d3765aaa9226c).
+  - Bob: entitlement 50 kUSD, lending contract 0; Aave Repay in the pay tx 50 USDC; variable debt 100.000001 -> 50.000007 (0x87d2f20395764176df618a6da4bfbc3afcacac7740bddeabf0cc84251741198f).
+  - Dami 40 kUSD (vesting contract 0); Ezra's gift held 20 -> delivered on claim 20 (0xd3eb522dec85532a727e01b0b3db5387abedfe3901b07ec2c2daafe70b742406).
+  - Chidi, split 2 10-for-1 (0xf7533acdbd0d19377e4316140ee797f5399060dfc5e0d0536a702eafe50b7f21): KARRYR collateral value 10000 -> 10000, liquidate reverts 0xda1dae0c (Healthy()); naive 9950 -> 995, liquidated (0xad7cce9e001c8c65a3f63f3809574ceea6d16b701e7ced6bdd35f228b623b0da).
+  - Ex-date on both chains: 0xdfab965494298a5cb61a294c847334c9f4f516861be976ef18636a98fd66eb41 price -> 99.5, 0x056c2f9ce998db43cf90093fdc2e11e075b8315971dabcf080c052a9ee55c9a2 price -> 99.5.
+  - Ledger: 10 Invariant events, all hold: True; DividendBalance total 1160 = allocated 1160 + withheld 0 + residual 0; dividend states [1, 2, 3, 4, 5], split states [1, 2, 3, 4, 5, 6].
+**Definition of done item 4: PASSED** (five-person demo end to end, twice in a row, from the scenario script). Item 5: zero unexplained invariant discrepancies in both runs.
+Funding: faucet 0.15 Sepolia ETH -> 15 lREACT (0xd4f8e3a0…3ded), 0.1 -> 10 lREACT (0x1f28d9e9…a986).
+
+**Latency (current deployment `deploy-phase10-c.json`):** 25 complete transfers across two runs (16 of 20 in
+`evidence/latency-bridge-1796380887.json`, 9 of 20 completed before an outage in `evidence/aborted/latency-bridge-1796373836.json`):
+end to end p50 38 s / p95 42.8 s / max 43 s with the 30 s delay (p50 8 s without it); Base -> Lasna reaction p50 0 s;
+Lasna -> Unichain callback p50 3 s / max 4 s; Cron10 scheduling overhead p50 5 s / max 10 s. Full table and clock bias in `docs/JUDGE.md`.
+**Finding — events are dropped while a reactive contract is in debt (observed, not in the docs we read):** the
+`deploy-phase10-c` Register ran out of lREACT twice during the latency runs (top-ups 0xa9d5b4f1…0d0a 2.5 and 0x86df6e8c…c10b 2;
+Watchdog 0xb6ba48e6…c13c 1). Events emitted during the outages were never delivered after the debt was paid: 8 BridgeBurn
+(e.g. 0x5b97552a0c023a2173f6b45c573ec8454040cc84e3fab4b01c00a850d9706236, 0x7946fea5ca243db9b5c1111a104596310a176c00dd877280a6d8408f02d4b0b9)
+were never seen (`xfers().burnSeen == false`), so never minted; 2 BridgeMint landed on Unichain but `mintSeen == false`.
+Register Base supply mirror 1,428 vs chain 1,420. The Register's mirror invariant still "holds" on its own data. The
+next dividend on this deployment would be refused by the Payouts' re-verification (safe, but stuck). Not fixed: needs a
+replay path (e.g. a bridge function that re-emits a stored burn/mint so the Register — idempotent per transferId — can
+catch up) and a redeploy. Recorded in IDEAS. The five-person demo runs were unaffected (their Registers never ran dry
+during the runs).

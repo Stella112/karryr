@@ -20,7 +20,8 @@ for line in open(os.path.join(ROOT, ".env"), encoding="utf-8"):
         k, v = line.split("=", 1)
         env[k] = v
 RPC = {"base": env["BASE_SEPOLIA_RPC"], "uni": env["UNICHAIN_SEPOLIA_RPC"], "lasna": env["LASNA_RPC"]}
-D = json.load(open(os.path.join(ROOT, "evidence", "deploy-phase8.json"), encoding="utf-8"))
+DEPLOY = os.environ.get("DEPLOY_JSON", "deploy-phase10.json")
+D = json.load(open(os.path.join(ROOT, "evidence", DEPLOY), encoding="utf-8"))
 REG = D["lasna"]["register"]
 STOCK_B, BRIDGE_B = D["baseSepolia"]["stock"], D["baseSepolia"]["bridge"]
 BRIDGE_U = D["unichainSepolia"]["bridge"]
@@ -29,7 +30,7 @@ ME = env["DEPLOYER_ADDRESS"]
 
 
 def rpc(chain, method, params):
-    for attempt in range(5):
+    for attempt in range(12):
         try:
             req = urllib.request.Request(RPC[chain], data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode(),
                                          headers={"content-type": "application/json", "user-agent": "karryr-latency/1.0"})
@@ -39,7 +40,7 @@ def rpc(chain, method, params):
             return r["result"]
         except Exception as e:  # noqa: BLE001
             last = e
-            time.sleep(2 + attempt)
+            time.sleep(min(30, 2 + 2 * attempt))
     raise last
 
 
@@ -156,7 +157,7 @@ def main():
         "end_to_end (Base burn -> Unichain mint)": stats([r["t3"] - r["t0"] for r in full]),
         "end_to_end_minus_delay": stats([r["t3"] - r["t0"] - DELAY for r in full]),
     }
-    out = {"scenario": "latency-bridge-base-to-unichain", "deployment": "deploy-phase8.json", "register": REG, "configuredDelay": DELAY,
+    out = {"scenario": "latency-bridge-base-to-unichain", "deployment": DEPLOY, "register": REG, "configuredDelay": DELAY,
            "n": n, "complete": len(full), "clockBiasSeconds": {"before": bias_before, "after": bias_after,
            "note": "chain head timestamp minus this machine's clock, sampled once per chain; block timestamps are whole seconds"},
            "hops": hops, "runs": runs}
