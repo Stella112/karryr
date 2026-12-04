@@ -4,3 +4,6 @@ contracts/cache/
 contracts/broadcast/
 web/node_modules/
 web/.next/
+
+.vercel
+.env*
