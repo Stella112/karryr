@@ -15,7 +15,7 @@
       "recordTime": 1796419071,
       "aliceBridgeTx": "0x7f0666df1d602c5da1357500896a0e3c55a4c396e8b419e7254172ee8bc1de5d",
       "aliceBridgeTime": 1796419066,
-      "result": "Register lREACT balance 0; the declaration never reached the Register (state 0 after 27 min). Run stopped."
+      "result": "Register in debt to the system contract 0x8888\u20268888 (0.0105 lREACT when read later); the declaration never reached the Register (state 0 after 27 min). Run stopped."
     }
   ]
 }

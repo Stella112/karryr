@@ -1,7 +1,7 @@
 {
   "asset": "kTSLA",
   "deployment": "deploy-asset-ktsla.json",
-  "status": "dividend complete, split stalled (Register out of lREACT)",
+  "status": "dividend complete, split stalled (Register in debt)",
   "log": [
     "alice=0xD378B4E42548b6315F699E0dB1b6C8dc5F1bfDA8 bob=0x5b2Ee893Ef6aa639b26ffc64b516A898820667d0 dami=0x60a55db3743b4193AF8642DB25e20335e444C9c7 ezra=0x9dc60a0ED3412feE65F84548A956c73630DE9cca chidi=0x47902D52535267938d016EFa2a01A1098dBd81e1 (keys in memory only)",
     "== setup",
@@ -91,7 +91,7 @@
     "split2": {
       "declareTx": "0x0bce91ea5f7eb60a0f6150df9a1c513be50779df227427190c2cc1ce40655d33",
       "multiplierAfter": "1e18 (not applied)",
-      "cause": "Register lREACT balance reached 0 during the run; top-up 0x835366adedacc23ad045026b538bbf6161725337796d807a5493458495903ba2 (0.2) went to debt and the split did not resume"
+      "cause": "Register in debt to the system contract 0x8888\u20268888 (0.0062 lREACT) during the run. Top-ups 0x835366ad\u2026 (0.2) and 0xbc2f5f2a\u2026 (4.5) were sent by mistake to 0x\u2026fffFfF and did not reach the Register's account; debt paid later with 0x1c0f365b\u202624cd."
     }
   }
 }

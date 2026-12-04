@@ -314,10 +314,16 @@ Dividend 1 (`evidence/knvda-dividend-1796402389.json`, declared 0x1bfdc42c…f25
 ## 2026-12-04 — Full five-person run on the fixed tracking (kTSLA)
 Maris: "okay do so" (rerun the demo with the comparison).
 **Tests:** 141/141.
-**kNVDA reruns failed** (`evidence/knvda-failed-runs.json`): action 2, Alice's bridge landed ~2 h after the record time (machine slept; LEAD did not help); action 3, with the machine kept awake, Alice was on time but the Register's lREACT balance was 0 and the declaration never arrived.
+**kNVDA reruns failed** (`evidence/knvda-failed-runs.json`): action 2, Alice's bridge landed ~2 h after the record time (machine slept; LEAD did not help); action 3, with the machine kept awake, Alice was on time but the Register was in debt (see the correction below) and the declaration never arrived.
 **kTSLA** (`evidence/deploy-asset-ktsla.json`, Register 0x7A0640c97Fb9bAB8686ad47220Cbc60360904387, deposit 1.6 lREACT; registered 0xb83ed90648a5fe8b178d3baef8e4c7bac15a6fe137e60bfaaad52f1c42164241, assetCount 4). Run in `evidence/ktsla-demo-partial.json`:
 - Dividend 1 CLOSED, Register paid 1160 = Base 610 + Unichain 550 (the same split that left kMSFT stuck), both settlements conserved.
 - Alice: naive snapshot pays 0, KARRYR paid 50 on Unichain. Bob: 50 repaid Aave (debt 100.000002 -> 50.000008). Dami 40 via vesting. Ezra 20 after claiming the gift. Ex-dividend repricing sent.
-- Chidi's 10-for-1 split (0x0bce91ea…5f5d) did NOT apply: the Register ran out of lREACT during the run (1.6 lasted one run with the fast cron); a 0.2 top-up went to debt and the split did not resume. The script writes its JSON only at the end, so the partial file was built from its log.
+- Chidi's 10-for-1 split (0x0bce91ea…5f5d) did NOT apply: the Register went into debt during the run (1.6 lasted one run with the fast cron); a 0.2 top-up was sent to the wrong contract (see the correction below) and the split did not resume. The script writes its JSON only at the end, so the partial file was built from its log.
 **Gate:** dividend PASSED with full comparison; split FAILED (funding).
 Lesson: one demo run costs more than 1.6 lREACT on the Register; deposit at least 3 before a run.
+
+## 2026-12-04 — Split rerun attempt: funding sent to the wrong contract
+Maris: "Yes, send 0.05". Faucet 0.05 Sepolia ETH -> lREACT (0xf3c1c0618662ec4ffe7eee1749b135fcc59334333cab77edf1e20b9f6e1a975f), Lasna 0.07 -> 5.32.
+**Mistake:** the top-ups to the kTSLA Register (0.2, 0x835366ad…3ba2, and 4.5, 0xbc2f5f2a403c9d05f56e7e8e9f2fc1b6a7757dd467455f8c93fadb8afa4f6b2d) went to `0x…fffFfF.depositTo` instead of the system contract `0x8888…8888` that the Register pays (reactive-lib AbstractReactive.SYSTEM). `0x…fffFfF.reserves(Register)` now reads 4.7 lREACT; the Register has no way to spend or withdraw that, so it is treated as stranded. The debt checks made through `0x…fffFfF` were also wrong (they read 0).
+**Corrected reading** via `0x8888…8888`: the kTSLA Register was in debt (0.0062 lREACT), which is why its split stalled; kNVDA is in debt 0.0105 lREACT (its action 3 was dropped for the same reason). Paid kTSLA's debt with 0.7 lREACT to `0x8888…8888` (0x1c0f365b490252617029eaec539f843a394a077fbc164ec84fe3038f858624cd): debt 0, reserves 0.64 lREACT. That is not enough for a full run (one run used more than 1.6), so the split was not rerun.
+Note: a Register's native balance always reads 0; its credit is `SYSTEM.reserves(address)` and its debt `SYSTEM.debt(address)` on `0x8888…8888`.
