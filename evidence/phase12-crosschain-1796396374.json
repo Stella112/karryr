@@ -1,0 +1,56 @@
+{
+ "scenario": "v12-crosschain-mandate-escrow-claims",
+ "deployment": "evidence/deploy-phase12.json",
+ "dividendId": 1,
+ "declareTx": "0xa0d0d947e475c421ec685f2c93940abe322c11a3747d6a843ab07c9f91fefdff",
+ "bob": "0x9d93E23536f88A9cf112d45DE9e510015f847DD2",
+ "dami": "0x8d8E7e5745B92d0A241b8d7FDA8F05635AbEA036",
+ "coldWallet": "0x015B32565aC3AE76217c8029dFbFAAeFdD5702d4",
+ "setupTxs": {
+  "bobBorrow": "0x2a5135f1f46efa6c3e13874fc0267dedb85ea8487889b81978bc7594bdfaf8db",
+  "bobMandate": "0xe667f76e3291edbf420cb5716cd8a0e2217e2fd22d123e48c43834f35487dd1d",
+  "bobOptIn": "0x971a65dd10052d3196638b7fc091c99c4dffbda1589f7ab821a7e53371343587",
+  "issue": "0x5dc9545f127487652e65c06da6ad8e8ee54143ea859b7a40ae02b575cf8b8a5e",
+  "bridgeToBob": "0x2cd862fd8839a856d6bd1307bbb5a1eb4b5167e65f329e04408f727bdcd2b342",
+  "escrowCreate": "0x38bd11704a664a3e0bf5dc6858099d4a145ba6cdc2fb8a399ab0ad3fc01bdc5c",
+  "setPayTo": "0xb172916e247061a20ccb845a4ac667dcad9b551b1daab6f697577b42f2b686cc"
+ },
+ "crossChainMandate": {
+  "ref": "0xb7e709c1477c5c4b13c0b64631233ee409620228558007b01d02f99b2c606a7b",
+  "reservedTx_unichain": "0x7634f6b0ff74880d4bdb3fa8f0e374a746db926c50287c2092366d91e0c5c3b4",
+  "reservedTime": 1796396374,
+  "agentStepTxs_lasna": [
+   "0x3c76125921cd4e1d2fc2784f4557c05319b372bf747e7157c199ee95fa05aa00",
+   "0x67fb40bd69c29f5198ad6b03497c035467b0db5de3bcef7a3e106544690a3570"
+  ],
+  "executedTx_base": "0xa60d58a8d5e1fcc6549f2c95c0c6f35cf7c6e48719f72395ea95d3735520a20f",
+  "executedTime": 1796396375,
+  "aaveRepayInExecuteTx": "50000000",
+  "consumedTx_unichain": "0x6d615f938a310cbf429e3b250f5c9c4f3cdd807ff652084b9f65ee1222d33b0f",
+  "consumedTime": 1796396377
+ },
+ "result": {
+  "bobUniEntitlement": "50000000",
+  "bobKusdOnUnichain": "0",
+  "aaveVariableDebtAfter": "50000008",
+  "relayFloat": "50000000",
+  "inboxFloatAfter": "9950000000",
+  "damiEntitlement": "20000000",
+  "damiReceived": "20000000",
+  "escrowContractEntitlement": "0",
+  "deployerEntitlement": "60000000",
+  "coldWalletReceived": "60000000",
+  "settlementBase": {
+   "allocated": "80000000",
+   "paid": "80000000",
+   "outstanding": "0",
+   "conserved": true
+  },
+  "settlementUni": {
+   "allocated": "50000000",
+   "paid": "50000000",
+   "outstanding": "0",
+   "conserved": true
+  }
+ }
+}
