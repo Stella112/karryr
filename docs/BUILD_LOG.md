@@ -302,3 +302,9 @@ Maris: "build what is left".
 **Registry** (`evidence/deploy-registry.json`): 0x40Cb3e7933623a9c1F8ff47B641470b05f95Cf84 (deploy 0x2b01e0d9028ffd9433478f82b9a2eaf772cbad725e5ec4f91882612717977602); kAAPL 0xa8995b640faeaceb84097fdff99fd42eafd292c425d1ea1076a8d4e2ef038003, kMSFT 0xd3d48f2658a928509cec725ed51e916efe5272e845577d7962f3a2cc7ab99415. assetCount() = 2.
 **Live kMSFT dividend** (`evidence/kmsft-dividend-1796398259.json`): declared 0x36d342d9…ad3f; every holder paid on both chains (Base 610 kUSD, Unichain 550, each settlement conserved). The Register counted only Base's Paid events and stays PAYING (paid 610 of 1160). Register and Watchdog debt read 0. There is no replay for Paid events. demo-five.sh exited early, so the comparison lines were not produced.
 **Gate: PARTIAL** — payment correct on both chains; the Register's close did not happen.
+
+## 2026-12-04 — Payment tracking that heals itself
+Maris: "Yes, add it" (a way to replay missed payment events).
+**Built:** the Register now follows the Payout's cumulative `SettlementBalance(actionId, allocated, paid, outstanding)` instead of per-payment `Paid` events, keeping `paidOn[action][chain]`; any later event or the new permissionless `KarryrPayout.syncPaid(actionId)` (re-emits the cumulative total) brings a Register that missed events up to date, and duplicates cannot double count. Register 24,530 bytes.
+**Tests:** 141/141 (Phase14: 2): Unichain payment events lost then `syncPaid` closes the dividend; duplicate events and repeated syncs count once.
+**Live:** not yet. The deployed kMSFT Register predates this and cannot be upgraded; a fresh stack needs about 3 lREACT and the deployer has 1.11.

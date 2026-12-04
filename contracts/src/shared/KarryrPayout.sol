@@ -142,6 +142,12 @@ contract KarryrPayout {
         conserved = paid + outstanding == allocated && cash.balanceOf(address(this)) >= earmarked;
     }
 
+    /// @notice Permissionless: re-announces the cumulative settlement so a Register that missed events can catch up.
+    function syncPaid(uint256 actionId) external {
+        Action storage a = actions[actionId];
+        emit SettlementBalance(actionId, a.amount, a.paid, a.amount - a.paid);
+    }
+
     function setMandates(IMandates m) external {
         if (msg.sender != owner) revert NotOwner();
         if (address(mandates) != address(0)) revert AlreadySet();

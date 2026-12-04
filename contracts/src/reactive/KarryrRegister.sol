@@ -32,7 +32,8 @@ contract KarryrRegister is AbstractReactive {
     uint256 internal constant T_DIV = uint256(keccak256("DividendDeclared(uint256,uint256,uint256,uint256)"));
     uint256 internal constant T_SPLIT = uint256(keccak256("SplitDeclared(uint256,uint256,uint256,uint256)"));
     uint256 internal constant T_SPLIT_ABORT = uint256(keccak256("SplitAborted(uint256)"));
-    uint256 internal constant T_PAID = uint256(keccak256("Paid(uint256,address,uint256,uint256)"));
+    // Cumulative per chain, so a missed event is healed by the next one or by Payout.syncPaid (re-emits it).
+    uint256 internal constant T_SETTLE = uint256(keccak256("SettlementBalance(uint256,uint256,uint256,uint256)"));
     uint256 internal constant T_DEPOSITED = uint256(keccak256("Deposited(address,uint256,uint256)"));
     uint256 internal constant T_WITHDRAWN = uint256(keccak256("Withdrawn(address,uint256,uint256)"));
     uint256 internal constant T_CUSTODY = uint256(keccak256("Custody(address,uint256,uint8,uint256)"));
@@ -140,6 +141,7 @@ contract KarryrRegister is AbstractReactive {
     mapping(uint256 => uint64) internal cmdSeq; // per destination chain
     // Recovery: after a sync, delta events dated at or before it are already included in the synced value.
     mapping(uint256 => uint256) internal supplySyncedAt;
+    mapping(uint256 => mapping(uint256 => uint256)) internal paidOn; // action => chain => cumulative paid
     mapping(uint256 => mapping(address => uint256)) internal holderSyncedAt;
 
     // ---- dividends
@@ -245,7 +247,7 @@ contract KarryrRegister is AbstractReactive {
         SYSTEM.subscribe(chainId, c.bridge, T_BURN, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(chainId, c.bridge, T_MINT, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(chainId, c.control, T_ACK, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
-        SYSTEM.subscribe(chainId, c.payout, T_PAID, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        SYSTEM.subscribe(chainId, c.payout, T_SETTLE, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(chainId, c.lending, T_DEPOSITED, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(chainId, c.lending, T_WITHDRAWN, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(chainId, c.stock, T_HSYNC, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
@@ -276,7 +278,7 @@ contract KarryrRegister is AbstractReactive {
         else if (log.contractAddress == c.bridge && log.topic0 == T_BURN) _onBurn(log);
         else if (log.contractAddress == c.bridge && log.topic0 == T_MINT) _onMint(log);
         else if (log.contractAddress == c.control && log.topic0 == T_ACK) _onAck(log);
-        else if (log.contractAddress == c.payout && log.topic0 == T_PAID) _onPaid(log);
+        else if (log.contractAddress == c.payout && log.topic0 == T_SETTLE) _onPaid(log);
         else if (log.contractAddress == c.lending && log.topic0 == T_DEPOSITED) _onCustody(log, 0);
         else if (log.contractAddress == c.lending && log.topic0 == T_WITHDRAWN) _onCustody(log, 1);
         else if (log.topic0 == T_CUSTODY && isCustodian[log.chainId][log.contractAddress]) _onCustody(log, 2);
@@ -770,11 +772,13 @@ contract KarryrRegister is AbstractReactive {
     }
 
     function _onPaid(LogRecord calldata log) internal {
-        if (!_firstSeen(log)) return;
         uint256 id = log.topic1;
-        (uint256 amount,) = abi.decode(log.data, (uint256, uint256));
+        (, uint256 cum,) = abi.decode(log.data, (uint256, uint256, uint256));
+        uint256 prev = paidOn[id][log.chainId];
+        if (cum <= prev) return;
+        paidOn[id][log.chainId] = cum;
         Div storage d = divs[id];
-        d.paid += amount;
+        d.paid += cum - prev;
         if (d.state == OPEN) {
             d.state = PAYING;
             emit DividendState(id, PAYING);
