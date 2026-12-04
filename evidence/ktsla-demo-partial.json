@@ -91,7 +91,24 @@
     "split2": {
       "declareTx": "0x0bce91ea5f7eb60a0f6150df9a1c513be50779df227427190c2cc1ce40655d33",
       "multiplierAfter": "1e18 (not applied)",
-      "cause": "Register in debt to the system contract 0x8888\u20268888 (0.0062 lREACT) during the run. Top-ups 0x835366ad\u2026 (0.2) and 0xbc2f5f2a\u2026 (4.5) were sent by mistake to 0x\u2026fffFfF and did not reach the Register's account; debt paid later with 0x1c0f365b\u202624cd."
+      "cause": "Register in debt to the system contract 0x8888\u20268888 (0.0062 lREACT) during the run. Top-ups 0x835366ad\u2026 (0.2) and 0xbc2f5f2a\u2026 (4.5) were sent by mistake to 0x\u2026fffFfF and did not reach the Register's account; debt paid later with 0x1c0f365b\u202624cd.",
+      "registerSplitState": "4 (COMMITTING), acks 1",
+      "commitAcked": {
+        "84532": true,
+        "1301": false
+      },
+      "stockMultiplier": {
+        "baseSepolia": "1e19",
+        "unichainSepolia": "1e19"
+      },
+      "finding": "Both chains committed the 10-for-1 split. Unichain's Ack was dropped while the Register was in debt, so the Register never sent resume and both stocks stay paused. The Watchdog (also in debt, 0.0057 lREACT) had switched its cron off and never resent. Funded with 0.5 lREACT (0x1b0e6ce851ada69fd358614fcdacabe4732e2ada37bd851e5d8e6583588194d6); no change after 8 min.",
+      "registerTopUp": {
+        "tx": "0x12f9611d99ea30fde9b97cde4a3f685b86a059ee8e93bac63f8820423f88ac76",
+        "amount": "4.2",
+        "reservesAfter": "4.529"
+      },
+      "rerun": "demo-five.sh rerun stopped in setup with IsPaused (kTSLA stock paused by the stuck split)",
+      "fix": "KarryrControl.reAck(commandId) added after this run (tested in Phase6.test_commitAckLost_reAckResumes); kTSLA's deployed Control predates it"
     }
   }
 }

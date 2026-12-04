@@ -37,6 +37,7 @@ contract KarryrControl is AbstractCallback {
     uint8 public constant STEP_RESUMED = 3;
 
     event Ack(bytes32 indexed commandId, uint256 indexed chainId);
+    error NotExecuted(bytes32 commandId);
 
     error NotOwner();
     error AlreadySet();
@@ -182,5 +183,13 @@ contract KarryrControl is AbstractCallback {
 
     function coverDebt() external {
         _coverDebt();
+    }
+
+    /// @notice Permissionless: re-announces the Ack of a command this chain already executed, for a Register that
+    ///         missed the original event (observed live: an Ack dropped while the Register was in debt left a split
+    ///         committed on both chains but never resumed). Repeats are ignored by the Register (acked[commandId]).
+    function reAck(bytes32 commandId) external {
+        if (!executed[commandId]) revert NotExecuted(commandId);
+        emit Ack(commandId, block.chainid);
     }
 }

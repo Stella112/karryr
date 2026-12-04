@@ -213,6 +213,49 @@ contract Phase6Test is WatchHarness {
         assertFalse(b.stock.paused());
     }
 
+    /// Live finding (kTSLA): both chains committed, but Unichain's Ack was dropped while the Register was in debt, so no
+    /// chain resumed. Anyone can call Control.reAck to re-announce it.
+    function test_commitAckLost_reAckResumes() public {
+        _chidiBorrows();
+        (uint256 id, uint256 eff) = _declareSplit(120);
+        vm.warp(eff - 30);
+        _tick();
+        vm.warp(eff);
+        vm.recordLogs();
+        _cron();
+        _relay(vm.getRecordedLogs());
+        Vm.Log[] memory got = _deliver();
+        bytes32 ackT = keccak256("Ack(bytes32,uint256)");
+        bytes32 lostCmd;
+        uint256 k;
+        Vm.Log[] memory kept = new Vm.Log[](got.length);
+        for (uint256 i; i < got.length; i++) {
+            if (got[i].emitter == address(b.control) && got[i].topics[0] == ackT) lostCmd = got[i].topics[1];
+            else kept[k++] = got[i];
+        }
+        assembly { mstore(kept, k) }
+        _relay(kept);
+        assertTrue(lostCmd != bytes32(0), "Unichain acked on chain");
+        assertEq(a.stock.multiplier(), 10e18);
+        assertEq(b.stock.multiplier(), 10e18, "both committed");
+        assertEq(_sstate(id), reg.S_COMMITTING(), "Register missed Unichain's Ack");
+        assertTrue(b.stock.paused());
+
+        vm.chainId(UNI);
+        vm.expectRevert(abi.encodeWithSelector(KarryrControl.NotExecuted.selector, bytes32(uint256(1))));
+        b.control.reAck(bytes32(uint256(1)));
+        vm.recordLogs();
+        b.control.reAck(lostCmd); // anyone
+        b.control.reAck(lostCmd); // repeat is harmless
+        _relay(vm.getRecordedLogs());
+        assertEq(_sstate(id), reg.S_RESUMING());
+        _tick();
+        assertEq(_sstate(id), reg.S_DONE());
+        assertFalse(a.stock.paused());
+        assertFalse(b.stock.paused());
+        assertEq(b.stock.multiplier(), 10e18, "committed once");
+    }
+
     // ------------------------------------------------------------------ abort
 
     function test_abortBeforeCommit_unpausesMultiplierUnchanged() public {
