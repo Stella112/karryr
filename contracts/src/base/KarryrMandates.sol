@@ -47,6 +47,10 @@ contract KarryrMandates {
     address public payout;
 
     mapping(address => Mandate) public mandates;
+    /// @notice Per-holder reinvest price limit: kUSD base units per 1e18 display share (0 = no limit). The reinvest
+    ///         leg demands at least amount x 1e18 / limit shares, so it never buys above the limit; if the pool
+    ///         cannot fill at that price the leg falls back to the wallet.
+    mapping(address => uint256) public reinvestMaxPrice;
     /// @notice Other income routed through mandates (e.g. KarryrRateSwap settlements), registered by the owner.
     mapping(address => bool) public incomeSource;
 
@@ -101,6 +105,10 @@ contract KarryrMandates {
         emit MandateSet(msg.sender, repayBps, reinvestBps, savingsBps, savingsTo);
     }
 
+    function setReinvestMaxPrice(uint256 maxPrice) external {
+        reinvestMaxPrice[msg.sender] = maxPrice;
+    }
+
     function clearMandate() external {
         delete mandates[msg.sender];
         emit MandateCleared(msg.sender);
@@ -149,7 +157,8 @@ contract KarryrMandates {
     function reinvestLeg(address holder, uint256 amt) external returns (uint256 sharesOut) {
         if (msg.sender != address(this)) revert OnlySelf();
         kusd.forceApprove(address(reinvestPool), amt);
-        sharesOut = reinvestPool.swapCashForShares(amt, 0);
+        uint256 limit = reinvestMaxPrice[holder];
+        sharesOut = reinvestPool.swapCashForShares(amt, limit == 0 ? 0 : amt * 1e18 / limit);
         reinvestPool.stock().safeTransfer(holder, sharesOut);
     }
 

@@ -12,6 +12,7 @@ abstract contract CustodyLedger is ICustody {
     uint8 public constant KIND_VESTING = 1;
     uint8 public constant KIND_CLAIM_LINK = 2;
     uint8 public constant KIND_VAULT = 3;
+    uint8 public constant KIND_ESCROW = 4;
 
     struct Ckpt {
         uint64 time;

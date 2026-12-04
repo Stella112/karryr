@@ -95,8 +95,20 @@ contract KarryrPool is ISplitTarget {
 
     // ---- KarryrControl hooks
 
+    uint256 public priceAtPause;
+
+    /// @notice Post-split continuity: price now is within 1% of (price at pause) x den / num.
+    function continuityOk(uint256 num, uint256 den) external view returns (bool) {
+        if (priceAtPause == 0) return true;
+        uint256 expected = priceAtPause * den / num;
+        uint256 p = price();
+        uint256 diff = p > expected ? p - expected : expected - p;
+        return diff * 100 <= expected;
+    }
+
     function setSplitPaused(uint64 epoch, bool p) external {
         if (msg.sender != control) revert NotControl();
+        if (p) priceAtPause = price();
         paused = p;
         emit SplitPaused(epoch, p);
     }

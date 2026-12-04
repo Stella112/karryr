@@ -10,6 +10,7 @@ import {ISplitTarget} from "../interfaces/ISplitTarget.sol";
 
 interface IExDividend {
     function exDividendAdjust(uint256 actionId, uint256 amountPerShare) external;
+    function continuityOk(uint256 num, uint256 den) external view returns (bool);
 }
 
 /// @title KarryrControl — the single callback receiver per chain.
@@ -40,6 +41,9 @@ contract KarryrControl is AbstractCallback {
     error NotOwner();
     error AlreadySet();
     error StepOrder(uint256 actionId, uint8 step);
+    error ContinuityFailed(uint256 actionId);
+
+    mapping(uint256 => uint256[2]) public splitRatio; // committed num / den per action
 
     constructor(address proxy, address register) payable AbstractCallback(IPayable(payable(proxy)), register) {
         owner = msg.sender;
@@ -126,6 +130,7 @@ contract KarryrControl is AbstractCallback {
             executed[commandId] = true;
             if (splitStep[actionId] != STEP_PREPARED) revert StepOrder(actionId, splitStep[actionId]);
             splitStep[actionId] = STEP_COMMITTED;
+            splitRatio[actionId] = [num, den];
             uint64 epoch = uint64(actionId);
             stock.setMultiplier(rvm, stock.multiplier() * num / den, epoch);
             for (uint256 i; i < splitTargets.length; i++) {
@@ -144,6 +149,12 @@ contract KarryrControl is AbstractCallback {
         if (!executed[commandId]) {
             executed[commandId] = true;
             if (splitStep[actionId] == STEP_RESUMED) revert StepOrder(actionId, STEP_RESUMED);
+            // after a commit, reopen only if the reference price moved by exactly the split ratio (no Ack otherwise:
+            // the chain stays restricted and the command is re-sent)
+            if (splitStep[actionId] == STEP_COMMITTED && address(exDivPool) != address(0)) {
+                uint256[2] memory r = splitRatio[actionId];
+                if (!exDivPool.continuityOk(r[0], r[1])) revert ContinuityFailed(actionId);
+            }
             splitStep[actionId] = STEP_RESUMED;
             _pauseAll(rvm, uint64(actionId), false);
         }

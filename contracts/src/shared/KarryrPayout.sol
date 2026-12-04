@@ -7,6 +7,11 @@ import {KarryrStock} from "./KarryrStock.sol";
 import {KarryrBridge} from "./KarryrBridge.sol";
 import {ICustody} from "../interfaces/ICustody.sol";
 
+interface IMandateRelay {
+    function remote(address holder) external view returns (bool);
+    function reserve(uint256 actionId, address holder, uint256 amount) external returns (bytes32);
+}
+
 interface IHeldCustodian {
     function onHeldPaid(address held, uint256 actionId, uint256 amount) external;
 }
@@ -45,6 +50,9 @@ contract KarryrPayout {
     KarryrBridge public immutable bridge;
     address public immutable owner;
     IMandates public mandates; // set once; zero on chains without mandates
+    IMandateRelay public relay; // set once; cross-chain mandates (reserve here, execute on another chain)
+    /// @notice KARRYR Claims: a beneficiary may name an authorized payout destination for their claims.
+    mapping(address => address) public payTo;
 
     struct FundData {
         uint256 actionId;
@@ -82,6 +90,9 @@ contract KarryrPayout {
     event EntitlementSet(uint256 indexed actionId, address indexed beneficiary, uint256 amount);
     event Withheld(uint256 indexed actionId, uint256 withheldRaw);
     event Paid(uint256 indexed actionId, address indexed beneficiary, uint256 amount, uint256 time);
+    event PayToSet(address indexed beneficiary, address indexed destination);
+    /// @notice Settlement conservation, emitted on every payment: allocated = paid + reserved (earmarked, unpaid).
+    event SettlementBalance(uint256 indexed actionId, uint256 allocated, uint256 paid, uint256 outstanding);
     event HeldRegistered(address indexed held, address indexed custodian, bytes32 key);
 
     error NotControl();
@@ -104,6 +115,31 @@ contract KarryrPayout {
         stock = stock_;
         bridge = bridge_;
         owner = msg.sender;
+    }
+
+    function setRelay(IMandateRelay r) external {
+        if (msg.sender != owner) revert NotOwner();
+        if (address(relay) != address(0)) revert AlreadySet();
+        relay = r;
+    }
+
+    /// @notice Set (or clear with address(0)) where your claims are paid. Applies to payments made after the call.
+    function setPayTo(address destination) external {
+        payTo[msg.sender] = destination;
+        emit PayToSet(msg.sender, destination);
+    }
+
+    /// @notice Settlement conservation for an action: allocated == paid + outstanding, and the reserve covers it.
+    function settlement(uint256 actionId)
+        external
+        view
+        returns (uint256 allocated, uint256 paid, uint256 outstanding, bool conserved)
+    {
+        Action storage a = actions[actionId];
+        allocated = a.amount;
+        paid = a.paid;
+        outstanding = a.amount - a.paid;
+        conserved = paid + outstanding == allocated && cash.balanceOf(address(this)) >= earmarked;
     }
 
     function setMandates(IMandates m) external {
@@ -294,16 +330,22 @@ contract KarryrPayout {
         a.paid += amt;
         earmarked -= amt;
         IMandates m = mandates;
+        IMandateRelay rl = relay;
         address custodian = heldBy[who];
         if (custodian != address(0)) {
             cash.safeTransfer(custodian, amt);
             IHeldCustodian(custodian).onHeldPaid(who, actionId, amt);
+        } else if (address(rl) != address(0) && rl.remote(who)) {
+            cash.safeTransfer(address(rl), amt); // RESERVED: executed on the mandate's chain, or refunded here
+            rl.reserve(actionId, who, amt);
         } else if (address(m) != address(0) && m.isMandated(who)) {
             cash.safeTransfer(address(m), amt);
             m.execute(actionId, who, amt);
         } else {
-            cash.safeTransfer(who, amt);
+            address dest = payTo[who];
+            cash.safeTransfer(dest == address(0) ? who : dest, amt);
         }
         emit Paid(actionId, who, amt, block.timestamp);
+        emit SettlementBalance(actionId, a.amount, a.paid, a.amount - a.paid);
     }
 }

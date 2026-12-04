@@ -22,6 +22,7 @@ interface IRegisterResend {
 contract KarryrWatchdog is AbstractReactive {
     address internal constant CRON_EMITTER = 0x0000000000000000000000000000000000fffFfF;
     uint256 internal constant CRON10 = 0x04463f7c1651e6b9774d7f85c85bb94654e3c46ca79b0c16fb16d4183307b687;
+    uint256 internal constant CRON100 = 0xb49937fb8970e19fd46d48f7e3fb00d659deac0347f79cd7cb542f0fc1503c70;
     uint256 internal constant T_MINTREQ = uint256(keccak256("MintRequested(bytes32,bytes32,uint256)"));
     uint256 internal constant T_FUNDREQ = uint256(keccak256("FundRequested(uint256,bytes32,uint256)"));
     uint256 internal constant T_PAYREQ = uint256(keccak256("PayRequested(uint256,bytes32,uint256)"));
@@ -63,6 +64,12 @@ contract KarryrWatchdog is AbstractReactive {
     event Confirmed(bytes32 indexed commandId, uint8 attempts);
     event Stuck(bytes32 indexed commandId);
     event CronSet(bool on);
+    /// @notice Funding monitor: the Register owes the system contract, so Reactive is dropping its events from now
+    ///         on. OutageEnded gives the exact window to recover (replay / resync) once it is funded again.
+    event FundingAlarm(address indexed reactiveContract, uint256 debt, uint256 since);
+    event OutageEnded(address indexed reactiveContract, uint256 from, uint256 to);
+
+    uint256 public outageSince;
 
     error UnknownLog();
 
@@ -76,11 +83,14 @@ contract KarryrWatchdog is AbstractReactive {
         SYSTEM.subscribe(block.chainid, register_, T_EXDIVREQ, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(chainA, controlA, T_ACK, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(chainB, controlB, T_ACK, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        // funding monitor: a slow tick is always on (Cron10 is added only while commands are pending)
+        SYSTEM.subscribe(block.chainid, CRON_EMITTER, CRON100, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
     }
 
     function react(LogRecord calldata log) external onlySystem {
-        if (log.contractAddress == CRON_EMITTER && log.topic0 == CRON10) {
-            _tick();
+        if (log.contractAddress == CRON_EMITTER && (log.topic0 == CRON10 || log.topic0 == CRON100)) {
+            _checkFunding();
+            if (log.topic0 == CRON10) _tick();
         } else if (log.topic0 == T_ACK) {
             _onAck(bytes32(log.topic1));
         } else if (log.chainId == lasna && log.contractAddress == address(register)) {
@@ -181,6 +191,17 @@ contract KarryrWatchdog is AbstractReactive {
         if (need) SYSTEM.subscribe(block.chainid, CRON_EMITTER, CRON10, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         else SYSTEM.unsubscribe(block.chainid, CRON_EMITTER, CRON10, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         emit CronSet(need);
+    }
+
+    function _checkFunding() internal {
+        uint256 d = SYSTEM.debt(address(register));
+        if (d != 0 && outageSince == 0) {
+            outageSince = block.timestamp;
+            emit FundingAlarm(address(register), d, block.timestamp);
+        } else if (d == 0 && outageSince != 0) {
+            emit OutageEnded(address(register), outageSince, block.timestamp);
+            outageSince = 0;
+        }
     }
 
     function pendingCount() external view returns (uint256) {
