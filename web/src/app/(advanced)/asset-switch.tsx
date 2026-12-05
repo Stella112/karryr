@@ -35,7 +35,7 @@ export function NavLinks() {
   const params = useSearchParams();
   const a = params.get("asset");
   const q = a ? `?asset=${encodeURIComponent(a)}` : "";
-  const items: [string, string][] = [["/", "Ledger"], ["/holder", "Holder"], ["/issuer", "Issuer"], ["/rates", "Rate lock"], ["/evidence", "Evidence"], ["/demo", "Demo control"]];
+  const items: [string, string][] = [["/ledger", "Ledger"], ["/holder", "Holder"], ["/issuer", "Issuer"], ["/rates", "Rate lock"], ["/evidence", "Evidence"], ["/demo", "Demo control"]];
   return (
     <nav className="flex flex-wrap gap-4">
       {items.map(([h, l]) => (
