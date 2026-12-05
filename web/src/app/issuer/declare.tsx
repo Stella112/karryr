@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { WagmiProvider, createConfig, http, useAccount, useConnect, useSwitchChain, useWriteContract } from "wagmi";
+import { WagmiProvider, createConfig, http, useAccount, useSwitchChain, useWriteContract } from "wagmi";
 import { injected } from "wagmi/connectors";
 import { baseSepolia } from "wagmi/chains";
 import { parseAbi } from "viem";
+import { ConnectButton } from "@/lib/wallet";
 
 const config = createConfig({ chains: [baseSepolia], connectors: [injected()], transports: { [baseSepolia.id]: http() } });
 const qc = new QueryClient();
@@ -26,7 +27,6 @@ export default function Declare(props: { issuer: `0x${string}`; owner: string })
 
 function Inner({ issuer, owner }: { issuer: `0x${string}`; owner: string }) {
   const { address, chainId, isConnected } = useAccount();
-  const { connect } = useConnect();
   const { switchChain } = useSwitchChain();
   const { writeContract, data: hash, error, isPending } = useWriteContract();
   const [aps, setAps] = useState("0.5");
@@ -39,7 +39,7 @@ function Inner({ issuer, owner }: { issuer: `0x${string}`; owner: string }) {
     <div className="card" style={{ marginBottom: 16 }}>
       <div className="k">Declare (issuer wallet on Base Sepolia)</div>
       {!isConnected ? (
-        <button onClick={() => connect({ connector: injected() })} style={{ marginTop: 8 }}>Connect wallet</button>
+        <ConnectButton label="Base Sepolia" />
       ) : chainId !== baseSepolia.id ? (
         <button onClick={() => switchChain({ chainId: baseSepolia.id })} style={{ marginTop: 8 }}>Switch to Base Sepolia</button>
       ) : (

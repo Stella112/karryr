@@ -91,7 +91,7 @@ export default async function Issuer({ searchParams }: { searchParams: Promise<{
           </table></div>
           {a.cap.length > 0 && (
             <>
-              <p><a href={`/api/report?action=${a.id}`}>Download paid-versus-owed report (CSV)</a></p>
+              <p><a href={`/api/report?action=${a.id}${asset ? `&asset=${asset}` : ""}`}>Download paid-versus-owed report (CSV)</a></p>
               <h2 style={{ fontSize: 15 }}>Cross-chain cap table at the cut (entitlements)</h2>
               <div className="scroll"><table>
                 <thead><tr><th>Chain</th><th>Beneficiary</th><th className="num">owed kUSD</th><th>paid</th></tr></thead>

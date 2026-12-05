@@ -348,3 +348,8 @@ Maris sent 0.40 Sepolia ETH to the deployer. Faucet 0.15 -> lREACT (0x5434b4a923
 - Invariant holds. Register reserves 5.90 lREACT after the run (about 2.1 used).
 - Mistake: I restarted the script thinking the first copy had died; the duplicate declared dividend 2, which the Register refused (reason 1, overlapping dividend) — the guard working. Duplicate stopped.
 **Gate: PASSED** — dividend, cross-chain payment tracking, ex-date and split complete live on one stack.
+
+## 2026-12-05 — Website walk-through in a browser
+Maris: "open the website in ur browser and test everything". Every page opened on kAMZN. Worked: Ledger (1,640 + 1,200 + 0 = 2,840 ✓), Holder lookup of Alice (1,000 kAMZN on Unichain, bridge minted, dividend 50), Issuer actions (dividend closed 1,320/1,320, split done with all six steps acked, funding OK), Evidence (kAMZN run, 53 transactions resolved to chains), Rate lock, Demo control.
+**Fixed:** report link ignored the selected asset (downloaded kAAPL's report); menu links dropped the selected asset; Holder labels said kAAPL for every asset; "Connect wallet" did nothing without a browser wallet (now says so and shows connection errors).
+**Not tested:** signing transactions from the site. The test browser has no wallet, and I cannot enter a private key; this needs a person with MetaMask.

@@ -33,6 +33,7 @@ export default async function Holder({ searchParams }: { searchParams: Promise<{
             uni={{ stock: d.unichainSepolia.stock, bridge: d.unichainSepolia.bridge, lending: d.unichainSepolia.lending, payout: d.unichainSepolia.payout }}
             mandates={d.mandates?.address}
             relay={d.crossChain?.relay}
+            symbol={d.symbol ?? "kAAPL"}
           />
         </details>
       )}
@@ -60,6 +61,7 @@ async function upcomingActions(d: any) {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function HolderData({ d, who }: { d: any; who: Address }) {
+  const sym: string = d.symbol ?? "kAAPL";
   const sides = [
     { id: BASE, s: d.baseSepolia },
     { id: UNI, s: d.unichainSepolia },
@@ -136,7 +138,7 @@ async function HolderData({ d, who }: { d: any; who: Address }) {
     <>
       <div className="grid">
         <div className="card"><div className="k">Portfolio value (net of debt)</div><div className="v">{fmt.kusd(value)} kUSD</div>
-          <div className="small">kAAPL at the demo pool price on each chain + kUSD − KARRYR loan debt</div></div>
+          <div className="small">{sym} at the demo pool price on each chain + kUSD − KARRYR loan debt</div></div>
       </div>
       <h2>Upcoming corporate actions</h2>
       {upcoming.length === 0 ? <p className="small">None pending on this deployment.</p> : (
@@ -151,7 +153,7 @@ async function HolderData({ d, who }: { d: any; who: Address }) {
       <div className="scroll">
         <table>
           <thead>
-            <tr><th>Chain</th><th className="num">kAAPL (display)</th><th className="num">raw</th><th className="num">multiplier</th><th className="num">kUSD</th>
+            <tr><th>Chain</th><th className="num">{sym} (display)</th><th className="num">raw</th><th className="num">multiplier</th><th className="num">kUSD</th>
               <th className="num">collateral (raw)</th><th className="num">debt kUSD</th><th className="num">collateral value</th><th>liquidatable</th></tr>
           </thead>
           <tbody>
@@ -174,7 +176,7 @@ async function HolderData({ d, who }: { d: any; who: Address }) {
       <h2>Rights adapters and mandate (Base)</h2>
       <div className="grid">
         <div className="card"><div className="k">Held for you in vesting (raw)</div><div className="v">{fmt.shares(vest as bigint)}</div></div>
-        <div className="card"><div className="k">Vault shares (vkAAPL)</div><div className="v">{fmt.shares(vault as bigint)}</div></div>
+        <div className="card"><div className="k">Vault shares (v{sym})</div><div className="v">{fmt.shares(vault as bigint)}</div></div>
         <div className="card">
           <div className="k">Mandate</div>
           <div className="v" style={{ fontSize: 15 }}>

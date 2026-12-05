@@ -17,7 +17,7 @@ const relayAbi = parseAbi(["function setRemote(bool on)"]);
 const payoutAbi = parseAbi(["function setPayTo(address destination)"]);
 
 type Side = { stock: `0x${string}`; bridge: `0x${string}`; lending: `0x${string}`; payout: `0x${string}` };
-type Props = { base: Side; uni: Side; mandates?: `0x${string}`; relay?: `0x${string}` };
+type Props = { base: Side; uni: Side; mandates?: `0x${string}`; relay?: `0x${string}`; symbol?: string };
 
 export default function HolderActions(props: Props) {
   return (
@@ -29,7 +29,7 @@ export default function HolderActions(props: Props) {
 
 const ZERO = "0x0000000000000000000000000000000000000000" as const;
 
-function Inner({ base, uni, mandates, relay }: Props) {
+function Inner({ base, uni, mandates, relay, symbol }: Props) {
   const { address } = useAccount();
   const { writeContract, data: hash, error, isPending } = useWriteContract();
   const [chain, setChain] = useState<number>(84532);
@@ -62,7 +62,7 @@ function Inner({ base, uni, mandates, relay }: Props) {
 
         <h2 style={{ fontSize: 15 }}>Bridge</h2>
         <form className="inline" onSubmit={(e) => e.preventDefault()}>
-          <label className="small">kAAPL (raw) <input style={{ flex: "0 1 110px" }} value={shares} onChange={(e) => setShares(e.target.value)} /></label>
+          <label className="small">{symbol ?? "kAAPL"} (raw) <input style={{ flex: "0 1 110px" }} value={shares} onChange={(e) => setShares(e.target.value)} /></label>
           <input placeholder="recipient on the other chain (default: you)" value={to} onChange={(e) => setTo(e.target.value)} />
           <button disabled={isPending} onClick={() => w({ address: side.bridge, abi: bridgeAbi, functionName: "bridge", args: [raw(), BigInt(chain === 84532 ? 1301 : 84532), ((to || address) as `0x${string}`)] })}>
             Bridge to {chain === 84532 ? "Unichain" : "Base"}
