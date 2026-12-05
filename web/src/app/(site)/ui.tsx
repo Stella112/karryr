@@ -12,7 +12,10 @@ export function Nav({ app = false }: { app?: boolean }) {
           {!app && <Link href="/#how" className="hidden hover:text-black sm:inline">How it works</Link>}
           <Link href="/ledger" className="hover:text-black">Advanced</Link>
           {app ? (
-            <Link href="/" className="hover:text-black">About</Link>
+            <>
+              <Link href="/" className="hover:text-black">About</Link>
+              <Link href="/app" className="rounded-full bg-[#16181d] px-4 py-2 font-medium text-white hover:bg-black">My dashboard</Link>
+            </>
           ) : (
             <Link href="/app" className="rounded-full bg-[#16181d] px-4 py-2 font-medium text-white hover:bg-black">Open dashboard</Link>
           )}

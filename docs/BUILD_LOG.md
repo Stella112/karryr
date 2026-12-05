@@ -361,3 +361,10 @@ Maris asked for a landing page explaining KARRYR (including how Reactive Omni is
 **Found while checking:** the kAMZN Watchdog had used its 1.99 lREACT in about a day and was in debt (0.00088); refuelled with 2 lREACT (0x6d685239affb445ac8fbfc5353a0eaa8a10cb045de70b74a09c56249708fb5a5).
 **Funded a tester wallet** (0xEB274174A7C6d55B4818dAb5b6E7710F8030Bc96) for website testing: 0.01 ETH Base (0x000d1a51…eff2), 0.002 ETH Unichain (0xb91a2284…5d64), 100 raw kAMZN (0xac08f511…8460).
 **Not tested:** the dashboard action cards with a real wallet signature.
+
+## 2026-12-05 — Advanced pages restyled to the light site look
+
+- Why: the Advanced pages (/ledger, /holder, /issuer, /rates, /evidence, /demo) still used the old style and turned dark when the visitor's system was in dark mode (a `prefers-color-scheme: dark` rule in globals.css).
+- Removed the dark-mode rule; the `.adv` styles now use the same palette as the landing page and dashboard (#f4f3ef / #16181d, rounded cards, pill buttons).
+- The Advanced layout now uses the shared site top bar plus a light sub-menu (page links and stock switch). The top bar on app pages gains a "My dashboard" button.
+- Checked: `npm run build` passes; all routes return 200 on https://karryr.vercel.app; /ledger and /holder viewed in the browser with dark mode emulated and render light.
