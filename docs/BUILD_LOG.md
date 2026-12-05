@@ -368,3 +368,10 @@ Maris asked for a landing page explaining KARRYR (including how Reactive Omni is
 - Removed the dark-mode rule; the `.adv` styles now use the same palette as the landing page and dashboard (#f4f3ef / #16181d, rounded cards, pill buttons).
 - The Advanced layout now uses the shared site top bar plus a light sub-menu (page links and stock switch). The top bar on app pages gains a "My dashboard" button.
 - Checked: `npm run build` passes; all routes return 200 on https://karryr.vercel.app; /ledger and /holder viewed in the browser with dark mode emulated and render light.
+
+## 2026-12-05 — Wallet picker
+
+- Why: "Connect wallet" always opened whichever extension had taken `window.ethereum` (Zerion on the tester's Edge), with no way to choose MetaMask.
+- `web/src/lib/wallet.tsx`: new `WalletPicker` lists every wallet that announces itself in the browser (EIP-6963, `multiInjectedProviderDiscovery`), with name and icon; the generic injected wallet is the fallback when none announce. New `ConnectedBadge` shows the connected wallet and a "Change" button (disconnects so another can be picked). The dashboard and the Advanced pages both use it.
+- Checked: build passes; deployed; in the browser, two wallets announced via EIP-6963 events (MetaMask, Zerion) both appear in the "Choose a wallet" list.
+- Note: Zerion's "unable to simulate … server response 403" warning on the bridge transaction comes from Zerion's own simulation service, not from KARRYR's contracts.

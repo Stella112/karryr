@@ -3,9 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { parseAbi, parseUnits } from "viem";
-import { useAccount, useConnect, useSwitchChain, useWriteContract } from "wagmi";
-import { injected } from "wagmi/connectors";
-import { Wallet } from "@/lib/wallet";
+import { useAccount, useSwitchChain, useWriteContract } from "wagmi";
+import { ConnectedBadge, Wallet, WalletPicker } from "@/lib/wallet";
 
 const BASE = 84532;
 const UNI = 1301;
@@ -28,9 +27,7 @@ export function AddressBar(props: { assets: string[]; asset: string; addr: strin
 function Bar({ assets, asset, addr }: { assets: string[]; asset: string; addr: string }) {
   const router = useRouter();
   const { address, isConnected } = useAccount();
-  const { connect, error } = useConnect();
   const [text, setText] = useState(addr);
-  const [noWallet, setNoWallet] = useState(false);
   const go = (a: string, s = asset) => router.push(`/app?asset=${s}${a ? `&addr=${a}` : ""}`);
 
   // when a wallet connects, show that wallet
@@ -70,21 +67,13 @@ function Bar({ assets, asset, addr }: { assets: string[]; asset: string; addr: s
           <button className="rounded-full border border-black/15 px-4 py-2 text-sm font-medium hover:border-black/30">Look up</button>
         </form>
         {isConnected ? (
-          <span className="rounded-full bg-emerald-50 px-4 py-2 text-sm text-emerald-800">● {address?.slice(0, 6)}…{address?.slice(-4)}</span>
+          <ConnectedBadge />
         ) : (
-          <button
-            onClick={() => {
-              if (!(window as unknown as { ethereum?: unknown }).ethereum) return setNoWallet(true);
-              connect({ connector: injected() });
-            }}
-            className="rounded-full bg-[#16181d] px-5 py-2 text-sm font-medium text-white hover:bg-black"
-          >
-            Connect wallet
-          </button>
+          <div>
+            <WalletPicker className="rounded-full bg-[#16181d] px-5 py-2 text-sm font-medium text-white hover:bg-black" />
+          </div>
         )}
       </div>
-      {noWallet && <p className="mt-3 text-sm text-rose-600">No wallet found in this browser. Install MetaMask (or another browser wallet), then reload.</p>}
-      {error && <p className="mt-3 text-sm text-rose-600">{error.message.split("\n")[0]}</p>}
     </div>
   );
 }
