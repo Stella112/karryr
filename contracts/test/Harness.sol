@@ -112,7 +112,7 @@ abstract contract Harness is Test {
         _relayAs(logs, relayBatch - 1);
     }
 
-    function _relayAs(Vm.Log[] memory logs, uint256 batch) internal {
+    function _relayAs(Vm.Log[] memory logs, uint256 batch) internal virtual {
         for (uint256 i; i < logs.length; i++) {
             uint256 cid = chainOf[logs[i].emitter];
             if (cid == 0) continue;

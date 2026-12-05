@@ -375,3 +375,19 @@ Maris asked for a landing page explaining KARRYR (including how Reactive Omni is
 - `web/src/lib/wallet.tsx`: new `WalletPicker` lists every wallet that announces itself in the browser (EIP-6963, `multiInjectedProviderDiscovery`), with name and icon; the generic injected wallet is the fallback when none announce. New `ConnectedBadge` shows the connected wallet and a "Change" button (disconnects so another can be picked). The dashboard and the Advanced pages both use it.
 - Checked: build passes; deployed; in the browser, two wallets announced via EIP-6963 events (MetaMask, Zerion) both appear in the "Choose a wallet" list.
 - Note: Zerion's "unable to simulate … server response 403" warning on the bridge transaction comes from Zerion's own simulation service, not from KARRYR's contracts.
+
+## 2026-12-05 — KARRYR Guard (cross-chain drain alarm): contracts and tests
+
+- Ask: if money is being drained on one chain, stop it before it reaches the others (e.g. the same dividend on both chains).
+- Finding that shaped the design: the deployed Payouts cannot be changed and their Controls accept callbacks only from their own Register, so the guard needs a new stack with the freeze switch built in. Existing stacks (kAAPL…kAMZN) are not protected.
+- `src/reactive/KarryrGuard.sol` (Lasna): subscribes to kUSD `Transfer` out of each chain's Payout (topic1 filter = the Payout), and to the Payout's `Paid` and `Funded`.
+  - Rule 1: an outflow not covered by `Paid` announced earlier in the same tx → alarm.
+  - Rule 2: the `Paid` total for an action on a chain is more than `Funded` → alarm.
+  - Alarm → `freeze` callback to the gate on EVERY chain (once per offending tx, 300k gas). It never moves anyone's funds: freezing is the safe response.
+  - An optional extra holder (no Paid events) can be watched too: any outflow alarms.
+- `src/shared/KarryrGuardGate.sol` (each chain): `freeze` only from the Guard via the callback proxy; `release` only by the issuer (owner).
+- `KarryrPayout`: `setGate` (owner, once); `_pay` reverts `Frozen()` while the gate is frozen. `Paid` is now emitted BEFORE the cash moves (the Register follows `SettlementBalance`, unchanged).
+- `src/base/KarryrDrillVault.sol`: deliberately vulnerable (`exploit()` has no access control), for the live drill only.
+- Documented limits: assumes logs of one tx arrive in order; a Guard in debt can miss a `Paid` and then alarm on the next outflow (fails safe: frozen until the issuer releases); a Register pay command arriving while frozen is not acked (holders can `claim` after release).
+- Tests: `test/Phase15.t.sol` (7). A normal dividend paid on both chains and holder claims (including `payTo`) raise no alarm. A drain on Base freezes both chains and Unichain's money is untouched; after release bob is paid. The drill exploit freezes. Two outflows in one tx send one freeze per chain. Overpayment alarms. Only the Guard freezes; only the owner releases or sets the gate. Full suite 149/149.
+- First run failed: a 200k freeze gas limit left ~19k after the proxy's measured ~181k overhead; raised to 300k.

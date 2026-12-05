@@ -21,6 +21,10 @@ interface IMandates {
     function execute(uint256 actionId, address holder, uint256 amount) external;
 }
 
+interface IGuardGate {
+    function frozen() external view returns (bool);
+}
+
 /// @title KarryrPayout — one chain's dividend cash and entitlements.
 /// @notice The issuer pre-deposits kUSD (the reserve). A fund command from KarryrRegister earmarks exactly this
 ///         chain's share and sets entitlements — but only after re-verifying the Register's snapshot against this
@@ -85,6 +89,8 @@ contract KarryrPayout {
     uint256 public earmarked; // unpaid amounts across all open actions
     mapping(uint256 => address[]) internal _bens;
     mapping(address => address) public heldBy; // keyless held beneficiary -> custodian that holds its payments
+    /// @notice KARRYR Guard: while this gate is frozen (a drain was seen on some chain) no payment leaves. Set once.
+    IGuardGate public gate;
 
     event Funded(uint256 indexed actionId, uint256 amount, uint64 epoch, uint256 supplySnapshotRaw);
     event EntitlementSet(uint256 indexed actionId, address indexed beneficiary, uint256 amount);
@@ -108,6 +114,7 @@ contract KarryrPayout {
     error TooEarly();
     error NotOwner();
     error AlreadySet();
+    error Frozen();
 
     constructor(IERC20 cash_, address control_, KarryrStock stock_, KarryrBridge bridge_) {
         cash = cash_;
@@ -115,6 +122,12 @@ contract KarryrPayout {
         stock = stock_;
         bridge = bridge_;
         owner = msg.sender;
+    }
+
+    function setGate(IGuardGate g) external {
+        if (msg.sender != owner) revert NotOwner();
+        if (address(gate) != address(0)) revert AlreadySet();
+        gate = g;
     }
 
     function setRelay(IMandateRelay r) external {
@@ -330,6 +343,8 @@ contract KarryrPayout {
         Action storage a = actions[actionId];
         if (!a.open) revert NotOpen();
         if (block.timestamp < a.payTime) revert TooEarly();
+        IGuardGate g = gate;
+        if (address(g) != address(0) && g.frozen()) revert Frozen();
         uint256 amt = entitlement[actionId][who];
         if (amt == 0 || isPaid[actionId][who]) return;
         isPaid[actionId][who] = true;
@@ -338,6 +353,8 @@ contract KarryrPayout {
         IMandates m = mandates;
         IMandateRelay rl = relay;
         address custodian = heldBy[who];
+        // announced before the cash moves: KarryrGuard explains each outflow by the Paid just before it in the same tx
+        emit Paid(actionId, who, amt, block.timestamp);
         if (custodian != address(0)) {
             cash.safeTransfer(custodian, amt);
             IHeldCustodian(custodian).onHeldPaid(who, actionId, amt);
@@ -351,7 +368,6 @@ contract KarryrPayout {
             address dest = payTo[who];
             cash.safeTransfer(dest == address(0) ? who : dest, amt);
         }
-        emit Paid(actionId, who, amt, block.timestamp);
         emit SettlementBalance(actionId, a.amount, a.paid, a.amount - a.paid);
     }
 }
