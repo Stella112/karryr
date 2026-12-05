@@ -1,129 +1,253 @@
 import React from "react";
-import { AbsoluteFill, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Img, interpolate, staticFile, useCurrentFrame } from "remotion";
 import { Appear, at, Bg, Box, Browser, C, Chain, clamp, Explorer, H1, Kicker, Logo, MONO, Pill, SANS, useIn } from "./ui";
 
 const BS_B = "base-sepolia.blockscout.com/tx/";
 const BS_U = "unichain-sepolia.blockscout.com/tx/";
-const short = (h: string) => `${h.slice(0, 10)}…${h.slice(-6)}`;
 
-/* ======================================================================= 1 HOOK */
+// explorer screenshot heights and the line that proves each claim (image px, from the captured pages)
+const XH = { crossrepay: 1815, reinvest: 1843, uniReserved: 1593, exdiv: 1619, hana: 1663, fay: 1707, ratelock: 1663, recover: 1619, bob: 1923 };
+const HEAD: Box = { x: 275, y: 176, w: 520, h: 42 };
+const TS: Box = { x: 515, y: 500, w: 680, h: 34 };
+const FOCUS: Record<string, Box> = {
+  crossrepay: { x: 275, y: 176, w: 400, h: 42 }, // "Burn 50 of variableDebtBasSepUSDC"
+  uniReserved: { x: 515, y: 774, w: 440, h: 34 }, // 50 kUSD reserved
+  reinvest: { x: 515, y: 774, w: 600, h: 210 }, // 30 kUSD → pool, 0.3014 kAAPL to Ivy, 20 kUSD to savings
+  bob: { x: 275, y: 176, w: 400, h: 42 },
+  fay: { x: 275, y: 176, w: 520, h: 42 }, // "Deposit of 60 kAAPL" into the vault
+  hana: TS, // sold 8 s after the record date
+  exdiv: TS,
+  ratelock: { x: 515, y: 774, w: 600, h: 34 }, // period settled from the rate-swap position
+  recover: { x: 270, y: 688, w: 720, h: 34 }, // sent by a different wallet: anyone can replay
+};
+
+const Cap = ({ c, children, dark = true }: { c: string; children: React.ReactNode; dark?: boolean }) => (
+  <div style={{ marginTop: 12, fontFamily: SANS, fontSize: 21, fontWeight: 600, color: dark ? "white" : C.ink, display: "flex", alignItems: "center", gap: 10 }}>
+    <span style={{ width: 12, height: 12, borderRadius: 6, background: c, flex: "none" }} />
+    {children}
+  </div>
+);
+
+/* ======================================================================= 1 HOOK — the holder's problem */
 export function Hook() {
   const f = useCurrentFrame();
   const id = "hook";
-  const stops = [
-    { n: "Base", c: C.base, x: 260 },
-    { n: "Unichain", c: C.uni, x: 720 },
-    { n: "Lending pool", c: C.amber, x: 1180 },
-    { n: "Vault", c: C.lasna, x: 1640 },
+  const places = [
+    { n: "Lending pool", c: C.amber, x: 760, w: at(id, "lend") },
+    { n: "Trading pool", c: C.lasna, x: 1200, w: at(id, "pool") },
+    { n: "Bridge", c: C.uni, x: 1640, w: at(id, "bridge") },
   ];
-  const hopEnd = at(id, "but");
-  // the coin hops between places until "But"
-  const k = Math.min(f, hopEnd) / 22;
-  const i = Math.floor(k) % 4;
-  const j = (i + 1) % 4;
-  const frac = Math.min(1, (k % 1) * 1.6);
-  const cx = interpolate(frac, [0, 1], [stops[i].x, stops[j].x]);
-  const cy = 520 - Math.sin(frac * Math.PI) * 140;
-  const wrong = at(id, "wrong");
-  const nobody = at(id, "nobody");
+  const div = at(id, "dividend");
+  const not = at(id, "not");
   const liq = at(id, "liquidate");
   const stamp = useIn(liq, 12);
+  const coinP = interpolate(f, [div, div + 26], [0, 1], clamp);
   return (
     <AbsoluteFill>
       <Bg />
-      <AbsoluteFill style={{ padding: "90px 120px" }}>
+      <div style={{ position: "absolute", left: 120, top: 90 }}>
         <Appear at={4}>
           <H1 size={70}>
-            Tokenized stocks live on <span style={{ color: C.green }}>many chains.</span>
+            You own a tokenized stock. <span style={{ color: C.green }}>Then you use it.</span>
           </H1>
         </Appear>
-        <Appear at={at(id, "in", 0)}>
-          <div style={{ fontFamily: SANS, fontSize: 34, color: C.muted, marginTop: 18 }}>In bridges. In loans. In vaults.</div>
+      </div>
+      <Appear at={6} style={{ position: "absolute", left: 120, top: 420 }}>
+        <div style={{ width: 300, padding: "26px 0", textAlign: "center", borderRadius: 26, border: `2px solid ${C.green}`, background: "rgba(16,185,129,0.08)", color: "white", fontFamily: SANS, fontSize: 34, fontWeight: 700, boxShadow: `0 0 50px ${C.green}40` }}>👤 You</div>
+      </Appear>
+      {places.map((p) => (
+        <Appear key={p.n} at={p.w} style={{ position: "absolute", left: p.x - 170, top: 420 }}>
+          <div style={{ width: 340, padding: "26px 0", textAlign: "center", borderRadius: 26, border: `2px solid ${p.c}`, background: "rgba(255,255,255,0.04)", color: "white", fontFamily: SANS, fontSize: 32, fontWeight: 700, boxShadow: `0 0 40px ${p.c}40` }}>{p.n}</div>
+        </Appear>
+      ))}
+      {/* your share token travels into the contracts */}
+      {places.map((p, i) => {
+        const q = interpolate(f, [p.w, p.w + 14], [0, 1], clamp);
+        return q > 0 && q < 1 ? <div key={p.n} style={{ position: "absolute", left: interpolate(q, [0, 1], [270, p.x]) - 22, top: 380 - Math.sin(q * Math.PI) * 70, width: 44, height: 44, borderRadius: 22, background: "white", boxShadow: "0 0 24px white" }} /> : null;
+      })}
+      {/* …and the dividend follows the token, not you */}
+      {f >= div && (
+        <div style={{ position: "absolute", left: interpolate(coinP, [0, 1], [270, 1200]) - 46, top: 330 - Math.sin(coinP * Math.PI) * 90, width: 92, height: 92, borderRadius: 46, background: C.green, boxShadow: `0 0 50px ${C.green}`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: SANS, fontWeight: 800, fontSize: 40, color: "white" }}>$</div>
+      )}
+      <Appear at={div + 8} style={{ position: "absolute", left: 120, top: 640 }}>
+        <div style={{ fontFamily: SANS, fontSize: 46, fontWeight: 700, color: "white" }}>
+          Your dividend goes to the contract holding your shares. <span style={{ color: C.red, opacity: f >= not ? 1 : 0 }}>Not you.</span>
+        </div>
+      </Appear>
+      <Appear at={at(id, "split")} style={{ position: "absolute", left: 120, top: 760 }}>
+        <Pill color={C.amber} size={32}>Split day: 1 share becomes 10, a lender sees “-90%”</Pill>
+      </Appear>
+      <div style={{ position: "absolute", left: 760 - 230, top: 300, opacity: Math.min(stamp, 1), transform: `rotate(-8deg) scale(${2 - Math.min(stamp, 1)})` }}>
+        <div style={{ padding: "14px 30px", border: `6px solid ${C.red}`, borderRadius: 14, color: C.red, fontFamily: SANS, fontWeight: 900, fontSize: 64, letterSpacing: 4, background: "rgba(11,13,18,0.9)" }}>LIQUIDATED</div>
+      </div>
+    </AbsoluteFill>
+  );
+}
+
+/* ======================================================================= 2 SOLUTION — set it and forget it */
+export function Solution() {
+  const f = useCurrentFrame();
+  const id = "solution";
+  const tell = at(id, "tell");
+  const lift = useIn(tell, 20);
+  const logoUp = interpolate(lift, [0, 1], [0, -200]);
+  const opts = [
+    { t: "Repay my loan", e: "🏦", w: at(id, "repay") },
+    { t: "Reinvest", e: "📈", w: at(id, "reinvest") },
+    { t: "Save", e: "🏛️", w: at(id, "save") },
+    { t: "Send to my cold wallet", e: "🧊", w: at(id, "cold") },
+  ];
+  const every = at(id, "every");
+  const works = at(id, "works");
+  return (
+    <AbsoluteFill>
+      <Bg dark={false} />
+      <AbsoluteFill style={{ alignItems: "center", paddingTop: 250, transform: `translateY(${logoUp}px)`, opacity: 1 - 0.0 * lift }}>
+        <Appear at={3} scale={0.6}>
+          <Logo size={lift > 0.5 ? 100 : 150} dark={false} />
+        </Appear>
+        <Appear at={at(id, "set")}>
+          <div style={{ fontFamily: SANS, fontSize: 58, fontWeight: 800, color: C.ink, marginTop: 26, letterSpacing: -1.5 }}>
+            Set it <span style={{ color: C.green }}>and forget it</span>, for your shares.
+          </div>
         </Appear>
       </AbsoluteFill>
-      {stops.map((s) => (
-        <div key={s.n} style={{ position: "absolute", left: s.x - 150, top: 560 }}>
-          <Appear at={6 + stops.indexOf(s) * 5}>
-            <div style={{ width: 300, padding: "20px 0", textAlign: "center", borderRadius: 22, border: `2px solid ${s.c}`, background: "rgba(255,255,255,0.04)", color: "white", fontFamily: SANS, fontSize: 30, fontWeight: 700, boxShadow: `0 0 40px ${s.c}40` }}>{s.n}</div>
+      <Appear at={tell} y={60} style={{ position: "absolute", left: 120, top: 330 }}>
+        <div style={{ width: 800, borderRadius: 30, padding: 38, background: "white", boxShadow: "0 30px 80px rgba(0,0,0,0.10)", fontFamily: SANS, color: C.ink }}>
+          <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: 2.5, color: C.green }}>YOUR STANDING INSTRUCTION · SET ONCE</div>
+          <div style={{ fontSize: 28, opacity: 0.6, marginTop: 8 }}>When a dividend arrives, on any chain:</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 22 }}>
+            {opts.map((o) => {
+              const p = interpolate(f, [o.w, o.w + 8], [0, 1], clamp);
+              return (
+                <div key={o.t} style={{ display: "flex", alignItems: "center", gap: 18, padding: "14px 22px", borderRadius: 18, border: `2px solid ${p > 0.5 ? C.green : "rgba(0,0,0,0.08)"}`, background: p > 0.5 ? C.greenSoft : "#fafaf7", opacity: 0.35 + 0.65 * p, transform: `translateX(${(1 - p) * 20}px)` }}>
+                  <div style={{ fontSize: 32 }}>{o.e}</div>
+                  <div style={{ fontSize: 32, fontWeight: 700 }}>{o.t}</div>
+                  <div style={{ marginLeft: "auto", fontSize: 30, color: C.green, opacity: p }}>✓</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </Appear>
+      <div style={{ position: "absolute", left: 1000, top: 350, width: 800 }}>
+        <Appear at={every}>
+          <div style={{ fontFamily: SANS, fontSize: 24, fontWeight: 800, letterSpacing: 2.5, color: C.ink, opacity: 0.55 }}>THEN, EVERY PAYDAY · ON EVERY CHAIN</div>
+        </Appear>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 18 }}>
+          {["Payday 1 · Base", "Payday 1 · Unichain", "Payday 2 · Base", "Payday 2 · Unichain"].map((d, i) => {
+            const t = works + i * 8;
+            const p = interpolate(f, [t, t + 8], [0, 1], clamp);
+            return (
+              <div key={d} style={{ display: "flex", alignItems: "center", gap: 18, padding: "16px 24px", borderRadius: 18, background: C.ink, color: "white", fontFamily: SANS, opacity: p, transform: `translateY(${(1 - p) * 20}px)` }}>
+                <div style={{ fontSize: 24, fontWeight: 700, width: 250 }}>{d}</div>
+                <div style={{ fontSize: 22, opacity: 0.7 }}>what you're owed → your instruction</div>
+                <div style={{ marginLeft: "auto", color: C.green, fontSize: 28 }}>✓</div>
+              </div>
+            );
+          })}
+        </div>
+        <div style={{ display: "flex", gap: 16, marginTop: 26 }}>
+          <Appear at={at(id, "servers")}>
+            <Pill color={C.green} dark={false} size={28}>✓ No servers</Pill>
+          </Appear>
+          <Appear at={at(id, "buttons")}>
+            <Pill color={C.green} dark={false} size={28}>✓ No buttons</Pill>
           </Appear>
         </div>
-      ))}
-      {/* the share */}
-      <div style={{ position: "absolute", left: cx - 46, top: cy - 46, width: 92, height: 92, borderRadius: 46, background: "linear-gradient(135deg,#fff,#cfd6e4)", boxShadow: "0 0 50px rgba(255,255,255,0.45)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: SANS, fontWeight: 800, fontSize: 22, color: C.ink, opacity: f < hopEnd + 8 ? 1 : interpolate(f, [hopEnd + 8, hopEnd + 20], [1, 0.25], clamp) }}>
-        kAAPL
       </div>
-      {/* the failure */}
-      <div style={{ position: "absolute", left: 120, top: 740, display: "flex", gap: 26 }}>
-        <Appear at={at(id, "dividend")}>
-          <Pill color={C.amber} size={30}>Dividend day · Split day</Pill>
+    </AbsoluteFill>
+  );
+}
+
+/* ======================================================================= 3 AUTO — the track, live */
+export function Auto() {
+  const f = useCurrentFrame();
+  const id = "auto";
+  const bob = at(id, "bob");
+  const landed = at(id, "landed");
+  const repaid = at(id, "repaid");
+  const never = at(id, "never");
+  const ivy = at(id, "ivy");
+  const setOnce = at(id, "set", 1);
+  const p = interpolate(f, [landed + 6, repaid + 6], [0, 1], clamp);
+  const bobOut = interpolate(f, [ivy - 8, ivy + 4], [1, 0], clamp);
+  const ivyIn = useIn(ivy, 20);
+  const ivyOut = interpolate(f, [setOnce - 6, setOnce + 6], [1, 0.15], clamp);
+  return (
+    <AbsoluteFill>
+      <Bg />
+      <div style={{ position: "absolute", left: 120, top: 60, opacity: bobOut }}>
+        <Appear at={2}>
+          <Kicker>Set it and forget it · live on testnet</Kicker>
         </Appear>
-        <Appear at={wrong}>
-          <Pill color={C.red} size={30}>✗ pays the wrong person</Pill>
-        </Appear>
-        <Appear at={nobody}>
-          <Pill color={C.red} size={30}>✗ pays nobody</Pill>
+        <Appear at={bob}>
+          <H1 size={58} style={{ marginTop: 10 }}>
+            Bob set one instruction: <span style={{ color: C.green }}>“repay my Aave loan.”</span>
+          </H1>
         </Appear>
       </div>
-      <div style={{ position: "absolute", left: 1180 - 210, top: 430, opacity: Math.min(stamp, 1), transform: `rotate(-10deg) scale(${2 - stamp})` }}>
-        <div style={{ padding: "14px 30px", border: `6px solid ${C.red}`, borderRadius: 14, color: C.red, fontFamily: SANS, fontWeight: 900, fontSize: 64, letterSpacing: 4, background: "rgba(11,13,18,0.85)" }}>LIQUIDATED</div>
+      <div style={{ opacity: bobOut }}>
+        <div style={{ position: "absolute", left: 120, top: 250 }}>
+          <Chain name="Unichain" color={C.uni} sub="Bob's dividend lands · 50 kUSD" w={470} glow={interpolate(f, [landed, landed + 10, repaid], [0, 1, 0.2], clamp)} />
+        </div>
+        <div style={{ position: "absolute", left: 1330, top: 250 }}>
+          <Chain name="Base" color={C.base} sub="Aave debt repaid · 50 USDC" w={470} glow={interpolate(f, [repaid, repaid + 10], [0, 1], clamp)} />
+        </div>
+        <div style={{ position: "absolute", left: 600, top: 312, width: 720, height: 6, borderRadius: 3, background: "rgba(255,255,255,0.12)" }} />
+        {p > 0 && p < 1 && <div style={{ position: "absolute", left: 600 + p * 680, top: 295, width: 40, height: 40, borderRadius: 20, background: C.green, boxShadow: `0 0 30px ${C.green}` }} />}
+        <Appear at={repaid} style={{ position: "absolute", left: 760, top: 230 }}>
+          <div style={{ fontFamily: SANS, fontSize: 32, fontWeight: 800, color: C.green, textAlign: "center", width: 400 }}>+1 second · via Reactive</div>
+        </Appear>
+        <div style={{ position: "absolute", left: 120, right: 120, top: 420, display: "flex", gap: 40 }}>
+          <Appear at={landed + 4} y={60}>
+            <Explorer src="shots/x-uni-reserved.png" imgH={XH.uniReserved} url={BS_U + "0x7634f6b0ff74880d4bdb3fa8f0e374a746db926c50287c2092366d91e0c5c3b4"} w={820} h={420} focus={FOCUS.uniReserved} zoomAt={landed + 22} zoomTo={0.7} color={C.uni} />
+            <Cap c={C.uni}>Unichain · 50 kUSD reserved for Bob's instruction · 15:59:34</Cap>
+          </Appear>
+          <Appear at={repaid + 4} y={60}>
+            <Explorer src="shots/x-base-crossrepay.png" imgH={XH.crossrepay} url={BS_B + "0xa60d58a8d5e1fcc6549f2c95c0c6f35cf7c6e48719f72395ea95d3735520a20f"} w={820} h={420} focus={FOCUS.crossrepay} zoomAt={repaid + 20} zoomTo={0.75} color={C.base} />
+            <Cap c={C.base}>Base · Aave debt token burned: loan repaid · 15:59:35</Cap>
+          </Appear>
+        </div>
+        <Appear at={never} style={{ position: "absolute", left: 120, top: 960 - 40 }}>
+          <Pill color={C.green} size={28}>✍️ Bob signed nothing. Reactive Network ran every step.</Pill>
+        </Appear>
       </div>
-      <Appear at={liq + 8} style={{ position: "absolute", left: 120, top: 860 }}>
-        <div style={{ fontFamily: SANS, fontSize: 34, color: "white" }}>…people who did nothing wrong.</div>
+      {/* Ivy */}
+      <div style={{ position: "absolute", left: 120, right: 120, top: 70, opacity: Math.min(ivyIn, 1) * ivyOut, transform: `translateY(${(1 - Math.min(ivyIn, 1)) * 60}px)` }}>
+        <Kicker>Set it and forget it · live on testnet</Kicker>
+        <H1 size={58} style={{ marginTop: 10 }}>
+          Ivy chose <span style={{ color: C.green }}>reinvest + save.</span>
+        </H1>
+        <div style={{ display: "flex", gap: 34, marginTop: 40, alignItems: "flex-start" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 20, width: 520, flex: "none" }}>
+            <Big at={at(id, "thirty")} c={C.green} v="30 kUSD" k="reinvested → 0.30 kAAPL bought" />
+            <Big at={at(id, "twenty")} c={C.lasna} v="20 kUSD" k="sent to her savings wallet" />
+          </div>
+          <Appear at={ivy + 8} y={40}>
+            <Explorer src="shots/x-base-reinvest.png" imgH={XH.reinvest} url={BS_B + "0xce64304e41c3ba8916dab9bad6ac269bbe08881df083fe9ae2e44551232b526d"} w={1100} h={540} focus={FOCUS.reinvest} zoomAt={ivy + 26} zoomTo={0.62} />
+            <Cap c={C.base}>Base · Ivy's payday: both instructions in one transaction</Cap>
+          </Appear>
+        </div>
+      </div>
+      <Appear at={setOnce} style={{ position: "absolute", left: 0, right: 0, top: 440, textAlign: "center" }}>
+        <H1 size={100}>
+          Set once. <span style={{ color: C.green }}>Runs every payday.</span>
+        </H1>
       </Appear>
     </AbsoluteFill>
   );
 }
+const Big = ({ at: t, c, v, k }: { at: number; c: string; v: string; k: string }) => (
+  <Appear at={t} x={-40} y={0}>
+    <div style={{ borderRadius: 26, padding: "24px 30px", border: `2px solid ${c}`, background: `${c}14`, boxShadow: `0 0 50px ${c}30`, fontFamily: SANS, color: "white" }}>
+      <div style={{ fontSize: 62, fontWeight: 800, color: c }}>{v}</div>
+      <div style={{ fontSize: 26, color: C.muted }}>{k}</div>
+    </div>
+  </Appear>
+);
 
-/* ======================================================================= 2 SOLUTION */
-export function Solution() {
-  const f = useCurrentFrame();
-  const id = "solution";
-  const site = at(id, "keeps");
-  const lift = useIn(site, 20);
-  const logoUp = interpolate(lift, [0, 1], [0, -225]);
-  return (
-    <AbsoluteFill>
-      <Bg dark={false} />
-      <AbsoluteFill style={{ alignItems: "center", paddingTop: 250, transform: `translateY(${logoUp}px)` }}>
-        <Appear at={3} scale={0.6}>
-          <Logo size={150} dark={false} />
-        </Appear>
-        <Appear at={at(id, "an")}>
-          <div style={{ fontFamily: SANS, fontSize: 40, fontWeight: 600, color: C.ink, marginTop: 34, textAlign: "center" }}>
-            An on-chain transfer agent, running entirely on <span style={{ color: C.lasna }}>Reactive Network</span>
-          </div>
-        </Appear>
-      </AbsoluteFill>
-      <div style={{ position: "absolute", left: 470, top: 1080 - lift * 745, opacity: Math.min(1, lift * 1.4) }}>
-        <Browser src="shots/site-hero.png" url="karryr.vercel.app" w={980} h={551} />
-      </div>
-      <div style={{ position: "absolute", right: 50, top: 420, display: "flex", flexDirection: "column", gap: 22, alignItems: "flex-end" }}>
-        <Appear at={at(id, "servers")} x={60} y={0}>
-          <Pill color={C.green} dark={false} size={30}>✓ No servers</Pill>
-        </Appear>
-        <Appear at={at(id, "keepers")} x={60} y={0}>
-          <Pill color={C.green} dark={false} size={30}>✓ No keepers</Pill>
-        </Appear>
-        <Appear at={at(id, "buttons")} x={60} y={0}>
-          <Pill color={C.green} dark={false} size={30}>✓ No buttons</Pill>
-        </Appear>
-      </div>
-      <div style={{ position: "absolute", left: 40, top: 420, display: "flex", flexDirection: "column", gap: 22, opacity: interpolate(f, [at(id, "official"), at(id, "official") + 10], [0, 1], clamp) }}>
-        <Appear at={at(id, "official")} x={-60} y={0}>
-          <Pill color={C.ink} dark={false} size={26}>📒 One book, all chains</Pill>
-        </Appear>
-        <Appear at={at(id, "dividend")} x={-60} y={0}>
-          <Pill color={C.ink} dark={false} size={26}>💸 Every dividend</Pill>
-        </Appear>
-        <Appear at={at(id, "split")} x={-60} y={0}>
-          <Pill color={C.ink} dark={false} size={26}>✂️ Every split</Pill>
-        </Appear>
-      </div>
-    </AbsoluteFill>
-  );
-}
-
-/* ======================================================================= 3 ALICE */
+/* ======================================================================= 4 ALICE — the right owner */
 export function Alice() {
   const f = useCurrentFrame();
   const id = "alice";
@@ -140,7 +264,7 @@ export function Alice() {
       <Bg />
       <div style={{ position: "absolute", inset: 0, opacity: diagram, transform: `scale(${1 - toExplorer * 0.08})` }}>
         <div style={{ position: "absolute", left: 120, top: 80 }}>
-          <Kicker>The wow · live on testnet</Kicker>
+          <Kicker>It always finds the real owner · live on testnet</Kicker>
           <H1 size={64} style={{ marginTop: 10 }}>Alice is mid-bridge on the record date.</H1>
         </div>
         <div style={{ position: "absolute", left: 140, top: 300 }}>
@@ -149,10 +273,8 @@ export function Alice() {
         <div style={{ position: "absolute", left: 1420, top: 300 }}>
           <Chain name="Unichain" color={C.uni} sub="arrives after the cut" w={360} glow={travel > 0.97 ? 1 : 0} />
         </div>
-        {/* bridge track */}
         <div style={{ position: "absolute", left: 520, top: 372, width: 880, height: 6, borderRadius: 3, background: "rgba(255,255,255,0.12)" }} />
         <div style={{ position: "absolute", left: 520 + travel * 840, top: 340, width: 70, height: 70, borderRadius: 35, background: "white", boxShadow: "0 0 40px white", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: SANS, fontWeight: 800, fontSize: 22, color: C.ink, opacity: f >= moved ? 1 : 0 }}>100</div>
-        {/* record date marker */}
         <Appear at={rec} y={-20} style={{ position: "absolute", left: 930, top: 250 }}>
           <div style={{ width: 4, height: 260, background: C.amber, margin: "0 auto", boxShadow: `0 0 20px ${C.amber}` }} />
           <div style={{ fontFamily: SANS, fontWeight: 700, fontSize: 24, color: C.amber, textAlign: "center", marginTop: 8, marginLeft: -120, width: 244 }}>RECORD DATE</div>
@@ -176,201 +298,173 @@ export function Alice() {
         </div>
       </div>
       <div style={{ position: "absolute", left: 160, top: 70 + (1 - toExplorer) * 900, opacity: toExplorer }}>
-        <Explorer src="shots/x-uni-alice-paid.png" imgH={1629} url={BS_U + "0x9e4e97a5e7bc607f493d8b71a30b5a3bd8fa63591282eb545ca8892b4fe12008"} w={1600} h={800} focus={{ x: 515, y: 808, w: 430, h: 40 }} zoomAt={real + 14} zoomTo={0.55} />
+        <Explorer src="shots/x-uni-alice-paid.png" imgH={1629} url={BS_U + "0x9e4e97a5e7bc607f493d8b71a30b5a3bd8fa63591282eb545ca8892b4fe12008"} w={1600} h={800} focus={{ x: 515, y: 808, w: 430, h: 40 }} zoomAt={real + 12} zoomTo={0.55} />
       </div>
-      <Appear at={real + 30} style={{ position: "absolute", left: 160, top: 900 }}>
-        <Pill color={C.uni} size={26}>Unichain Sepolia · real transaction {short("0x9e4e97a5e7bc607f493d8b71a30b5a3bd8fa63591282eb545ca8892b4fe12008")} · 50 kUSD → Alice</Pill>
+      <Appear at={real + 26} style={{ position: "absolute", left: 160, top: 900 }}>
+        <Pill color={C.uni} size={26}>Unichain Sepolia · real transaction 0x9e4e97a5…e12008 · 50 kUSD → Alice</Pill>
       </Appear>
     </AbsoluteFill>
   );
 }
 
-/* ======================================================================= 4 TEASER */
-export function Teaser() {
+/* ======================================================================= 5 DEFI — keep the dividend while your shares work */
+export function Defi() {
   const f = useCurrentFrame();
-  const id = "teaser";
-  const one = at(id, "one");
-  const two = at(id, "two");
-  const flash = 0.5 + 0.5 * Math.sin(f / 3);
-  const card = (name: string, color: string, t: number, label: string) => {
-    const p = useIn(t, 14);
-    return (
-      <div style={{ width: 620, height: 330, borderRadius: 30, position: "relative", overflow: "hidden", border: `3px solid ${p > 0.5 ? "#7dd3fc" : color}`, background: p > 0.5 ? "rgba(125,211,252,0.12)" : "rgba(255,255,255,0.04)", boxShadow: p > 0.5 ? "0 0 80px rgba(125,211,252,0.5)" : "none", fontFamily: SANS, color: "white", padding: 40 }}>
-        <div style={{ fontSize: 40, fontWeight: 700 }}>{name}</div>
-        <div style={{ fontSize: 26, color: C.muted, marginTop: 6 }}>dividend payouts</div>
-        <div style={{ position: "absolute", left: 40, bottom: 40, fontSize: 70, fontWeight: 900, letterSpacing: 4, color: "#7dd3fc", opacity: Math.min(p, 1), transform: `scale(${1.6 - 0.6 * Math.min(p, 1)})`, transformOrigin: "left bottom" }}>❄ FROZEN</div>
-        <div style={{ position: "absolute", right: 40, bottom: 52, fontSize: 48, fontWeight: 800, color: "white", opacity: Math.min(p, 1) }}>{label}</div>
-      </div>
-    );
-  };
-  return (
-    <AbsoluteFill>
-      <Bg />
-      <AbsoluteFill style={{ background: `radial-gradient(circle at 50% 40%, rgba(244,63,94,${0.18 * flash * interpolate(f, [0, 20, one, one + 20], [0, 1, 1, 0], clamp)}), transparent 60%)` }} />
-      <div style={{ position: "absolute", left: 0, right: 0, top: 120, textAlign: "center" }}>
-        <Appear at={4}>
-          <Kicker color={C.red}>⚠ Drain detected on one chain</Kicker>
-        </Appear>
-        <Appear at={at(id, "freezes")}>
-          <H1 size={72} style={{ marginTop: 16 }}>Payouts freeze on every chain.</H1>
-        </Appear>
-      </div>
-      <div style={{ position: "absolute", left: 0, right: 0, top: 470, display: "flex", justifyContent: "center", gap: 70 }}>
-        {card("Base", C.base, one, "+1 s")}
-        {card("Unichain", C.uni, two, "+2 s")}
-      </div>
-    </AbsoluteFill>
-  );
-}
-
-/* ======================================================================= 5 FIVE PEOPLE */
-const PEOPLE = [
-  { n: "Alice", s: "Mid-bridge at the record date", r: "Paid 50 kUSD on Unichain", key: "" },
-  { n: "Bob", s: "Shares locked as loan collateral", r: "Paid Bob · Aave debt 100 → 50", key: "bob" },
-  { n: "Dami", s: "Unvested grant", r: "Paid to Dami, not the vesting contract", key: "dami" },
-  { n: "Ezra", s: "Unclaimed gift link", r: "Held, then delivered on claim", key: "ezra" },
-  { n: "Chidi", s: "Borrowing through a split", r: "Safe (next)", key: "" },
-];
-export function Five() {
-  const f = useCurrentFrame();
-  const id = "five";
+  const id = "defi";
   const bob = at(id, "bob");
-  const same = at(id, "same");
-  const dami = at(id, "dami");
-  const ezra = at(id, "ezra");
-  const exIn = useIn(bob + 20, 20);
-  const exOut = interpolate(f, [dami - 6, dami + 8], [1, 0], clamp);
-  const active = f >= ezra ? 3 : f >= dami ? 2 : f >= bob ? 1 : -1;
+  const fay = at(id, "fay");
+  const hana = at(id, "hana");
+  const buyer = at(id, "buyer");
+  const active = f >= hana ? 2 : f >= fay ? 1 : f >= bob ? 0 : -1;
+  const rows = [
+    { n: "Bob", where: "shares posted as loan collateral", a: "Bob", av: "paid", b: "Lending pool", bv: "0", w: bob, shot: "shots/x-base-bob-paid.png", h: XH.bob, u: BS_B + "0xaa4459326a3624c0bddb35b4e6a89b7dfcb8fc44f2c172b1d8751053951a67e2", fo: FOCUS.bob, cap: "Base · Bob's payout: KARRYR pays Bob, not the pool" },
+    { n: "Fay", where: "shares deposited in a vault", a: "Fay", av: "20 kUSD", b: "Vault contract", bv: "0", w: fay, shot: "shots/x-base-fay-vault.png", h: XH.fay, u: BS_B + "0xb604776e0feb45a1ee5469db7800fa3168402cd74b9b9d4feeeb27c014386776", fo: FOCUS.fay, cap: "Base · Fay's deposit: 60 kAAPL into the vault" },
+    { n: "Hana", where: "sold 8 s after the record date", a: "Hana", av: "25 kUSD", b: "Buyer", bv: "0", w: hana, shot: "shots/x-base-hana-sell.png", h: XH.hana, u: BS_B + "0xa58483d03c4d6bfb70d0e52b5c0e3225a0c9c4527dc106c577abb86e37bdea14", fo: FOCUS.hana, cap: "Base · Hana's sale, after the record date" },
+  ];
   return (
     <AbsoluteFill>
       <Bg dark={false} />
       <div style={{ position: "absolute", left: 120, top: 70 }}>
         <Appear at={2}>
-          <Kicker color={C.ink}>One record date · five people · two chains</Kicker>
+          <Kicker color={C.ink}>For DeFi users · live on testnet</Kicker>
         </Appear>
-        <Appear at={at(id, "nobody")}>
-          <H1 color={C.ink} size={58} style={{ marginTop: 10 }}>
-            Nobody claimed a thing. <span style={{ color: C.green }}>Everyone was paid right.</span>
+        <Appear at={4}>
+          <H1 color={C.ink} size={60} style={{ marginTop: 10 }}>
+            Put your shares to work. <span style={{ color: C.green }}>Keep the dividend.</span>
           </H1>
         </Appear>
       </div>
-      <div style={{ position: "absolute", left: 120, right: 120, top: 270, display: "flex", gap: 22 }}>
-        {PEOPLE.map((p, i) => {
+      <div style={{ position: "absolute", left: 120, top: 260, width: 760, display: "flex", flexDirection: "column", gap: 22 }}>
+        {rows.map((r, i) => {
           const on = i === active;
-          const done = i === 0 || (i >= 1 && i <= 3 && active >= i);
           return (
-            <Appear key={p.n} at={at(id, "five") + i * 4} style={{ flex: 1 }}>
-              <div style={{ height: 250, borderRadius: 26, padding: 26, background: on ? C.ink : "white", color: on ? "white" : C.ink, boxShadow: on ? `0 30px 80px rgba(0,0,0,0.25), 0 0 0 3px ${C.green}` : "0 10px 30px rgba(0,0,0,0.06)", transform: `translateY(${on ? -14 : 0}px)`, fontFamily: SANS }}>
+            <Appear key={r.n} at={r.w} x={-50} y={0}>
+              <div style={{ borderRadius: 26, padding: "24px 30px", background: on ? C.ink : "white", color: on ? "white" : C.ink, boxShadow: on ? `0 30px 80px rgba(0,0,0,0.25), 0 0 0 3px ${C.green}` : "0 10px 30px rgba(0,0,0,0.06)", fontFamily: SANS }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-                  <div style={{ width: 46, height: 46, borderRadius: 23, background: on ? "white" : C.ink, color: on ? C.ink : "white", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 22 }}>{p.n[0]}</div>
-                  <div style={{ fontSize: 32, fontWeight: 700 }}>{p.n}</div>
+                  <div style={{ width: 46, height: 46, borderRadius: 23, background: on ? "white" : C.ink, color: on ? C.ink : "white", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 22 }}>{r.n[0]}</div>
+                  <div style={{ fontSize: 34, fontWeight: 700 }}>{r.n}</div>
+                  <div style={{ fontSize: 23, opacity: 0.6, marginLeft: 6 }}>{r.where}</div>
                 </div>
-                <div style={{ fontSize: 21, marginTop: 16, opacity: 0.65, lineHeight: 1.3 }}>{p.s}</div>
-                <div style={{ fontSize: 22, marginTop: 14, fontWeight: 700, color: done ? C.green : on ? "white" : "rgba(0,0,0,0.35)" }}>{done ? "✓ " : ""}{p.r}</div>
+                <div style={{ display: "flex", gap: 34, marginTop: 14, fontSize: 30, fontWeight: 700 }}>
+                  <div>
+                    {r.a} <span style={{ color: C.green }}>{r.av} ✓</span>
+                  </div>
+                  <div style={{ opacity: 0.8 }}>
+                    {r.b} <span style={{ color: C.red }}>{r.bv}</span>
+                  </div>
+                </div>
               </div>
             </Appear>
           );
         })}
       </div>
-      {/* Bob's real transaction */}
-      <div style={{ position: "absolute", left: 160, top: 580 + (1 - exIn) * 500, opacity: Math.min(exIn, 1) * exOut }}>
-        <Explorer src="shots/x-base-bob-paid.png" imgH={1923} url={BS_B + "0xaa4459326a3624c0bddb35b4e6a89b7dfcb8fc44f2c172b1d8751053951a67e2"} w={1600} h={460} focus={f < same + 10 ? { x: 275, y: 176, w: 400, h: 42 } : { x: 300, y: 1031, w: 900, h: 42 }} zoomAt={f < same + 10 ? bob + 26 : same + 10} zoomTo={0.6} startY={120} />
-      </div>
-      <Appear at={same} out={dami - 6} style={{ position: "absolute", left: 160, top: 1000 }}>
-        <Pill color={C.base} dark={false} size={24}>Base Sepolia · Bob's payout tx · Aave debt token burned in the same transaction</Pill>
-      </Appear>
-      {/* Dami / Ezra detail */}
-      <Appear at={dami} style={{ position: "absolute", left: 120, right: 120, top: 640 }}>
-        <div style={{ display: "flex", gap: 30 }}>
-          <div style={{ flex: 1, borderRadius: 26, padding: 34, background: "white", fontFamily: SANS, color: C.ink, boxShadow: "0 10px 30px rgba(0,0,0,0.06)" }}>
-            <div style={{ fontSize: 26, opacity: 0.5 }}>Dami · 80 unvested shares in a vesting contract</div>
-            <div style={{ fontSize: 46, fontWeight: 800, marginTop: 10 }}>
-              Vesting contract <span style={{ color: C.red }}>0</span> · Dami <span style={{ color: C.green }}>40 kUSD</span>
-            </div>
-          </div>
-          <Appear at={ezra} style={{ flex: 1 }}>
-            <div style={{ borderRadius: 26, padding: 34, background: "white", fontFamily: SANS, color: C.ink, boxShadow: "0 10px 30px rgba(0,0,0,0.06)" }}>
-              <div style={{ fontSize: 26, opacity: 0.5 }}>Ezra · 40 shares behind an unclaimed gift link</div>
-              <div style={{ fontSize: 46, fontWeight: 800, marginTop: 10 }}>
-                Held 20 kUSD → <span style={{ color: C.green }}>delivered on claim</span>
-              </div>
-            </div>
-          </Appear>
+      {rows.map((r, i) => (
+        <div key={r.shot} style={{ position: "absolute", left: 940, top: 260, opacity: active === i ? 1 : 0 }}>
+          <Explorer src={r.shot} imgH={r.h} url={r.u} w={860} h={560} focus={r.fo} zoomAt={r.w + 14} zoomTo={0.8} />
+          <Cap c={C.base} dark={false}>
+            {r.cap}
+          </Cap>
         </div>
+      ))}
+      <Appear at={buyer} style={{ position: "absolute", left: 120, top: 920 }}>
+        <Pill color={C.ink} dark={false} size={26}>Paid from the record-date books · nobody claimed anything</Pill>
       </Appear>
     </AbsoluteFill>
   );
 }
 
-/* ======================================================================= 6 SPLIT */
+/* ======================================================================= 6 SPLIT + POOLS */
 export function Split() {
   const f = useCurrentFrame();
   const id = "split";
   const naive = at(id, "naive");
-  const paused = at(id, "paused");
-  const rescaled = at(id, "rescaled");
-  const resumed = at(id, "resumed");
+  const paused = at(id, "pauses");
+  const rescaled = at(id, "rescales");
+  const resumed = at(id, "resumes");
   const safe = at(id, "safe");
+  const pools = at(id, "pools");
   const steps = [
     { t: "Pause", w: paused },
     { t: "Rescale loans & prices", w: rescaled },
-    { t: "Resume when both confirm", w: resumed },
+    { t: "Resume together", w: resumed },
   ];
   const price = interpolate(f, [naive - 10, naive + 25], [100, 10], clamp);
+  const out = interpolate(f, [pools - 8, pools + 4], [1, 0], clamp);
+  const poolIn = useIn(pools, 20);
   return (
     <AbsoluteFill>
       <Bg />
-      <div style={{ position: "absolute", left: 120, top: 70 }}>
-        <Appear at={2}>
-          <Kicker color={C.amber}>10-for-1 stock split · Chidi has a loan</Kicker>
-        </Appear>
-        <Appear at={6}>
-          <H1 size={64} style={{ marginTop: 10 }}>
-            1 share → <span style={{ color: C.amber }}>10 shares.</span> Same value.
-          </H1>
-        </Appear>
-      </div>
-      {/* naive lane */}
-      <Appear at={naive - 4} style={{ position: "absolute", left: 120, top: 300 }}>
-        <div style={{ width: 800, height: 600, borderRadius: 30, padding: 36, background: "rgba(244,63,94,0.06)", border: `2px solid ${C.red}66`, fontFamily: SANS, color: "white", position: "relative", overflow: "hidden" }}>
-          <div style={{ fontSize: 30, fontWeight: 700 }}>A naive lending market</div>
-          <div style={{ fontSize: 22, color: C.muted, marginTop: 6 }}>sees the price, not the split</div>
-          <div style={{ fontSize: 26, marginTop: 40, color: C.muted }}>price per share</div>
-          <div style={{ fontSize: 96, fontWeight: 800, color: price < 50 ? C.red : "white" }}>${price.toFixed(0)}</div>
-          <div style={{ fontSize: 26, color: C.muted }}>"collateral lost 90%"</div>
-          <div style={{ position: "absolute", left: 36, bottom: 36, opacity: interpolate(f, [naive + 20, naive + 30], [0, 1], clamp) }}>
-            <div style={{ display: "inline-block", padding: "10px 24px", border: `5px solid ${C.red}`, borderRadius: 12, color: C.red, fontWeight: 900, fontSize: 52, transform: "rotate(-6deg)" }}>CHIDI LIQUIDATED</div>
-          </div>
-          <div style={{ position: "absolute", right: -40, bottom: 40, width: 420, opacity: interpolate(f, [naive + 30, naive + 40], [0, 1], clamp) }}>
-            <Explorer src="shots/x-base-naive-liq.png" url={BS_B + "0xd75c51…ba0950"} w={420} h={250} />
-          </div>
-        </div>
-      </Appear>
-      {/* karryr lane */}
-      <Appear at={paused - 6} style={{ position: "absolute", left: 1000, top: 300 }}>
-        <div style={{ width: 800, height: 600, borderRadius: 30, padding: 36, background: "rgba(16,185,129,0.07)", border: `2px solid ${C.green}88`, fontFamily: SANS, color: "white" }}>
-          <div style={{ fontSize: 30, fontWeight: 700 }}>KARRYR Sync, on both chains</div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 34 }}>
-            {steps.map((s, i) => {
-              const p = interpolate(f, [s.w, s.w + 10], [0, 1], clamp);
-              return (
-                <div key={s.t} style={{ display: "flex", alignItems: "center", gap: 20, opacity: 0.35 + 0.65 * p }}>
-                  <div style={{ width: 54, height: 54, borderRadius: 27, background: p > 0.5 ? C.green : "rgba(255,255,255,0.1)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 26 }}>{p > 0.5 ? "✓" : i + 1}</div>
-                  <div style={{ fontSize: 34, fontWeight: 600 }}>{s.t}</div>
-                  <div style={{ marginLeft: "auto", display: "flex", gap: 10 }}>
-                    <Mini c={C.base} on={p > 0.5}>Base</Mini>
-                    <Mini c={C.uni} on={p > 0.5}>Unichain</Mini>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <Appear at={safe} style={{ marginTop: 50 }}>
-            <div style={{ fontSize: 56, fontWeight: 800, color: C.green }}>Chidi: healthy ✓</div>
-            <div style={{ fontSize: 22, color: C.muted }}>KARRYR's own liquidate(Chidi) reverts: Healthy()</div>
+      <div style={{ opacity: out }}>
+        <div style={{ position: "absolute", left: 120, top: 70 }}>
+          <Appear at={2}>
+            <Kicker color={C.amber}>Borrowing through a 10-for-1 split</Kicker>
+          </Appear>
+          <Appear at={6}>
+            <H1 size={64} style={{ marginTop: 10 }}>
+              1 share → <span style={{ color: C.amber }}>10 shares.</span> Same value.
+            </H1>
           </Appear>
         </div>
-      </Appear>
+        <Appear at={naive - 4} style={{ position: "absolute", left: 120, top: 300 }}>
+          <div style={{ width: 800, height: 600, borderRadius: 30, padding: 36, background: "rgba(244,63,94,0.06)", border: `2px solid ${C.red}66`, fontFamily: SANS, color: "white", position: "relative", overflow: "hidden" }}>
+            <div style={{ fontSize: 30, fontWeight: 700 }}>A naive lending market</div>
+            <div style={{ fontSize: 22, color: C.muted, marginTop: 6 }}>sees the price, not the split</div>
+            <div style={{ fontSize: 26, marginTop: 40, color: C.muted }}>price per share</div>
+            <div style={{ fontSize: 96, fontWeight: 800, color: price < 50 ? C.red : "white" }}>${price.toFixed(0)}</div>
+            <div style={{ fontSize: 26, color: C.muted }}>“collateral lost 90%”</div>
+            <div style={{ position: "absolute", left: 36, bottom: 36, opacity: interpolate(f, [naive + 20, naive + 30], [0, 1], clamp) }}>
+              <div style={{ display: "inline-block", padding: "10px 24px", border: `5px solid ${C.red}`, borderRadius: 12, color: C.red, fontWeight: 900, fontSize: 48, transform: "rotate(-6deg)", background: "rgba(11,13,18,0.85)" }}>CHIDI LIQUIDATED</div>
+            </div>
+            <div style={{ position: "absolute", right: 30, top: 150, width: 380, opacity: interpolate(f, [naive + 30, naive + 40], [0, 1], clamp) }}>
+              <Explorer src="shots/x-base-naive-liq.png" url={BS_B + "0xd75c5121…ba0950"} w={380} h={230} />
+            </div>
+          </div>
+        </Appear>
+        <Appear at={paused - 6} style={{ position: "absolute", left: 1000, top: 300 }}>
+          <div style={{ width: 800, height: 600, borderRadius: 30, padding: 36, background: "rgba(16,185,129,0.07)", border: `2px solid ${C.green}88`, fontFamily: SANS, color: "white" }}>
+            <div style={{ fontSize: 30, fontWeight: 700 }}>KARRYR, on both chains</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 34 }}>
+              {steps.map((s, i) => {
+                const p = interpolate(f, [s.w, s.w + 10], [0, 1], clamp);
+                return (
+                  <div key={s.t} style={{ display: "flex", alignItems: "center", gap: 20, opacity: 0.35 + 0.65 * p }}>
+                    <div style={{ width: 54, height: 54, borderRadius: 27, background: p > 0.5 ? C.green : "rgba(255,255,255,0.1)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 26 }}>{p > 0.5 ? "✓" : i + 1}</div>
+                    <div style={{ fontSize: 34, fontWeight: 600 }}>{s.t}</div>
+                    <div style={{ marginLeft: "auto", display: "flex", gap: 10 }}>
+                      <Mini c={C.base} on={p > 0.5}>Base</Mini>
+                      <Mini c={C.uni} on={p > 0.5}>Unichain</Mini>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <Appear at={safe} style={{ marginTop: 50 }}>
+              <div style={{ fontSize: 56, fontWeight: 800, color: C.green }}>Chidi: safe ✓</div>
+              <div style={{ fontSize: 22, color: C.muted }}>KARRYR's market: liquidate(Chidi) reverts Healthy()</div>
+            </Appear>
+          </div>
+        </Appear>
+      </div>
+      {/* pools reprice on dividend day */}
+      <div style={{ position: "absolute", left: 120, right: 120, top: 80, opacity: Math.min(poolIn, 1), transform: `translateY(${(1 - Math.min(poolIn, 1)) * 60}px)` }}>
+        <Kicker color={C.amber}>Fair trading on dividend day</Kicker>
+        <H1 size={60} style={{ marginTop: 10 }}>
+          Pools reprice at the record date. <span style={{ color: C.green }}>Nobody trades against you.</span>
+        </H1>
+        <div style={{ display: "flex", gap: 40, marginTop: 50, alignItems: "flex-start" }}>
+          <div style={{ width: 560, flex: "none", borderRadius: 28, padding: 36, border: `2px solid ${C.amber}`, background: "rgba(245,158,11,0.08)", fontFamily: SANS, color: "white" }}>
+            <div style={{ fontSize: 26, color: C.muted }}>KARRYR pool price per share</div>
+            <div style={{ fontSize: 80, fontWeight: 800, marginTop: 8 }}>
+              {interpolate(f, [pools + 14, pools + 40], [100, 99.5], clamp).toFixed(2)} <span style={{ fontSize: 36, color: C.muted }}>kUSD</span>
+            </div>
+            <div style={{ fontSize: 26, color: C.muted, marginTop: 6 }}>− 0.50 dividend, removed at the record date</div>
+          </div>
+          <Appear at={pools + 6} y={40}>
+            <Explorer src="shots/x-base-exdiv.png" imgH={XH.exdiv} url={BS_B + "0xc9fcff378d06a39b4eb2e159d12e1ef93a0df414aeaf309725ba335f7c0be6d9"} w={1080} h={500} focus={FOCUS.exdiv} zoomAt={pools + 24} zoomTo={0.7} color={C.amber} />
+            <Cap c={C.base}>Base · Reactive callback: pool marked ex-dividend · 13:24:48</Cap>
+          </Appear>
+        </div>
+      </div>
     </AbsoluteFill>
   );
 }
@@ -378,31 +472,100 @@ const Mini = ({ c, on, children }: { c: string; on: boolean; children: React.Rea
   <div style={{ padding: "6px 14px", borderRadius: 999, fontSize: 18, fontWeight: 600, border: `2px solid ${c}`, background: on ? `${c}55` : "transparent", color: "white" }}>{children}</div>
 );
 
-/* ======================================================================= 7 HOW */
+/* ======================================================================= 7 GUARD — safe to forget */
+export function Guard() {
+  const f = useCurrentFrame();
+  const id = "guard";
+  const ann = 24;
+  const leaves = at(id, "leaves");
+  const freezes = at(id, "freezes");
+  const exploit = at(id, "exploit");
+  const fb = at(id, "frozen", 0);
+  const fu = at(id, "frozen", 1);
+  const nobody = at(id, "nobody");
+  const diagOut = interpolate(f, [exploit - 8, exploit + 6], [1, 0], clamp);
+  const coin = (start: number, ok: boolean, k: number) => {
+    const p = interpolate(f, [start + k * 8, start + k * 8 + 26], [0, 1], clamp);
+    return p > 0 && p < 1 ? <div key={`${start}${k}`} style={{ position: "absolute", left: 640 + p * 520, top: 520 + Math.sin(p * Math.PI) * -80, width: 40, height: 40, borderRadius: 20, background: ok ? C.green : C.red, boxShadow: `0 0 24px ${ok ? C.green : C.red}` }} /> : null;
+  };
+  const frozeP = interpolate(f, [freezes, freezes + 12], [0, 1], clamp);
+  return (
+    <AbsoluteFill>
+      <Bg />
+      <div style={{ position: "absolute", left: 120, top: 60 }}>
+        <Appear at={2}>
+          <Kicker color="#7dd3fc">Safe to forget · KARRYR Guard</Kicker>
+        </Appear>
+      </div>
+      <div style={{ opacity: diagOut }}>
+        <Appear at={4} style={{ position: "absolute", left: 120, top: 140 }}>
+          <H1 size={58}>It guards itself: money may only leave with a payment behind it.</H1>
+        </Appear>
+        <div style={{ position: "absolute", left: 220, top: 420, width: 420, height: 300, borderRadius: 30, border: `2px solid ${frozeP > 0.5 ? "#7dd3fc" : "rgba(255,255,255,0.3)"}`, background: frozeP > 0.5 ? "rgba(125,211,252,0.12)" : "rgba(255,255,255,0.04)", fontFamily: SANS, color: "white", padding: 34 }}>
+          <div style={{ fontSize: 34, fontWeight: 700 }}>Dividend cash</div>
+          <Appear at={ann} style={{ marginTop: 26 }}>
+            <Pill color={C.green} size={24}>📣 Paid(Bob, 50) announced</Pill>
+          </Appear>
+          {frozeP > 0.5 && <div style={{ position: "absolute", bottom: 30, left: 34, fontSize: 54, fontWeight: 900, color: "#7dd3fc" }}>❄ FROZEN</div>}
+        </div>
+        <div style={{ position: "absolute", left: 1180, top: 470, fontFamily: SANS, color: "white", fontSize: 34, fontWeight: 600 }}>
+          {f < leaves ? f > ann + 20 ? <span style={{ color: C.green }}>✓ explained by a payment</span> : "" : <span style={{ color: C.red }}>✗ nothing behind it → ALARM</span>}
+        </div>
+        {[0, 1].map((k) => coin(ann + 14, true, k))}
+        {[0, 1, 2].map((k) => coin(leaves + 4, false, k))}
+        <div style={{ position: "absolute", left: 1180, top: 600, display: "flex", gap: 24, opacity: frozeP }}>
+          <Chain name="Base" color="#7dd3fc" sub="❄ payouts frozen" w={300} glow={1} />
+          <Chain name="Unichain" color="#7dd3fc" sub="❄ payouts frozen" w={300} glow={1} />
+        </div>
+      </div>
+      <Appear at={exploit - 4} style={{ position: "absolute", left: 120, top: 140 }}>
+        <H1 size={50}>Live drill: a deliberately vulnerable vault on Base is drained.</H1>
+      </Appear>
+      <div style={{ position: "absolute", left: 120, right: 120, top: 290, display: "flex", gap: 26 }}>
+        {[
+          { s: "shots/x-base-exploit.png", h: 1663, u: BS_B + "0x421a7375…82a07f", t: exploit, c: C.red, cap: "t = 0 · exploit · 5,000 kUSD out · 13:33:31" },
+          { s: "shots/x-base-freeze.png", h: 1080, u: BS_B + "0x407e7e72…abd812", t: fb, c: "#7dd3fc", cap: "+1 s · Base payouts frozen · 13:33:32" },
+          { s: "shots/x-uni-freeze.png", h: 1080, u: BS_U + "0x9a1b14fe…a9328d", t: fu, c: "#7dd3fc", cap: "+2 s · Unichain payouts frozen · 13:33:33" },
+        ].map((x) => (
+          <Appear key={x.s} at={x.t} y={60}>
+            <Explorer src={x.s} imgH={x.h} url={x.u} w={540} h={420} focus={{ x: 300, y: 496, w: 640, h: 40 }} zoomAt={x.t + 10} zoomTo={0.85} color={x.c} />
+            <div style={{ marginTop: 14, fontFamily: SANS, fontSize: 23, fontWeight: 700, color: x.c === C.red ? C.red : "#7dd3fc" }}>{x.cap}</div>
+          </Appear>
+        ))}
+      </div>
+      <Appear at={nobody} style={{ position: "absolute", left: 120, top: 860, display: "flex", alignItems: "center", gap: 30 }}>
+        <div style={{ width: 760, height: 120, borderRadius: 18, overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.4)" }}>
+          <Img src={staticFile("shots/guard-frozen.png")} style={{ width: 1440, transform: "translate(-160px,-200px)", transformOrigin: "0 0" }} />
+        </div>
+        <Pill color={C.green} size={28}>✓ Nobody's funds moved · issuer releases after review</Pill>
+      </Appear>
+    </AbsoluteFill>
+  );
+}
+
+/* ======================================================================= 8 HOW — nobody keeps it running */
 export function How() {
   const f = useCurrentFrame();
   const id = "how";
   const burn = at(id, "burn");
-  const reacts = at(id, "reacts");
-  const minted = at(id, "minted");
+  const reacts = at(id, "lasna");
+  const minted = at(id, "mint");
   const cron = at(id, "cron");
   const four = at(id, "four");
   const zero = at(id, "zero");
   const p1 = interpolate(f, [burn + 6, reacts], [0, 1], clamp);
-  const p2 = interpolate(f, [reacts + 20, minted], [0, 1], clamp);
+  const p2 = interpolate(f, [reacts + 14, minted], [0, 1], clamp);
   const diagOut = interpolate(f, [cron - 8, cron + 6], [1, 0], clamp);
-  const shotsOn = (t: number) => useIn(t, 20);
-  const sB = shotsOn(burn + 6);
-  const sL = shotsOn(reacts + 4);
-  const sU = shotsOn(minted);
-  const packet = (x: number, y: number, color: string, show: boolean) =>
-    show ? <div style={{ position: "absolute", left: x - 14, top: y - 14, width: 28, height: 28, borderRadius: 14, background: color, boxShadow: `0 0 30px ${color}, 0 0 60px ${color}` }} /> : null;
+  const sB = useIn(burn + 4, 20);
+  const sL = useIn(reacts, 20);
+  const sU = useIn(minted, 20);
+  const packet = (x: number, y: number, color: string, show: boolean) => (show ? <div style={{ position: "absolute", left: x - 14, top: y - 14, width: 28, height: 28, borderRadius: 14, background: color, boxShadow: `0 0 30px ${color}, 0 0 60px ${color}` }} /> : null);
   return (
     <AbsoluteFill>
       <Bg />
       <div style={{ position: "absolute", left: 120, top: 56 }}>
         <Appear at={2}>
-          <Kicker color={C.lasna}>How it uses Reactive Network</Kicker>
+          <Kicker color={C.lasna}>Nobody keeps it running · Reactive Network</Kicker>
         </Appear>
         <Appear at={at(id, "every")}>
           <H1 size={52} style={{ marginTop: 10 }}>
@@ -423,33 +586,32 @@ export function How() {
         {packet(500 + p1 * 270, 330, C.base, p1 > 0 && p1 < 1)}
         {packet(1170 + p2 * 250, 330, C.lasna, p2 > 0 && p2 < 1)}
         <div style={{ position: "absolute", top: 560, left: 120, right: 120, display: "flex", gap: 26 }}>
-          <div style={{ opacity: Math.min(sB, 1), transform: `translateY(${(1 - sB) * 60}px)` }}>
-            <Explorer src="shots/x-base-burn.png" url={BS_B + "0xe34f3f…ef59b5"} w={540} h={330} focus={{ x: 275, y: 176, w: 330, h: 42 }} zoomAt={burn + 30} zoomTo={0.75} />
+          <div style={{ opacity: Math.min(sB, 1), transform: `translateY(${(1 - Math.min(sB, 1)) * 60}px)` }}>
+            <Explorer src="shots/x-base-burn.png" url={BS_B + "0xe34f3f76…ef59b5"} w={540} h={330} focus={{ x: 275, y: 176, w: 330, h: 42 }} zoomAt={burn + 26} zoomTo={0.75} />
             <Cap c={C.base}>Base · Burn 100 · 21:44:30</Cap>
           </div>
-          <div style={{ opacity: Math.min(sL, 1), transform: `translateY(${(1 - sL) * 60}px)` }}>
-            <Explorer src="shots/x-lasna-mintreq.png" imgH={3270} url={"lasna.reactscan.net/tx/0x94052b…d3495b"} w={540} h={330} focus={{ x: 230, y: 752, w: 1090, h: 70 }} zoomAt={reacts + 26} zoomTo={0.92} color={C.lasna} />
+          <div style={{ opacity: Math.min(sL, 1), transform: `translateY(${(1 - Math.min(sL, 1)) * 60}px)` }}>
+            <Explorer src="shots/x-lasna-mintreq.png" imgH={3270} url={"lasna.reactscan.net/tx/0x94052bc0…d3495b"} w={540} h={330} focus={{ x: 230, y: 752, w: 1090, h: 70 }} zoomAt={reacts + 22} zoomTo={0.92} color={C.lasna} />
             <Cap c={C.lasna}>Lasna · reaction → callback CONFIRMED</Cap>
           </div>
-          <div style={{ opacity: Math.min(sU, 1), transform: `translateY(${(1 - sU) * 60}px)` }}>
-            <Explorer src="shots/x-uni-mint.png" url={BS_U + "0x0ae34a…460861"} w={540} h={330} focus={{ x: 275, y: 176, w: 330, h: 42 }} zoomAt={minted + 24} zoomTo={0.75} color={C.uni} />
+          <div style={{ opacity: Math.min(sU, 1), transform: `translateY(${(1 - Math.min(sU, 1)) * 60}px)` }}>
+            <Explorer src="shots/x-uni-mint.png" url={BS_U + "0x0ae34a92…460861"} w={540} h={330} focus={{ x: 275, y: 176, w: 330, h: 42 }} zoomAt={minted + 20} zoomTo={0.75} color={C.uni} />
             <Cap c={C.uni}>Unichain · Mint 100 · 21:45:04</Cap>
           </div>
         </div>
-        <Appear at={minted + 20} style={{ position: "absolute", left: 120, top: 980 }}>
+        <Appear at={minted + 16} style={{ position: "absolute", left: 120, top: 980 }}>
           <div style={{ fontFamily: SANS, fontSize: 22, color: C.muted }}>Measured over 25 transfers: reaction 0–1 s, callback to mint ≈ 3 s, end to end ≈ 38 s including a deliberate 30 s safety delay.</div>
         </Appear>
       </div>
-      {/* the four reactive contracts */}
-      <div style={{ position: "absolute", left: 120, right: 120, top: 280, display: "flex", gap: 26, opacity: interpolate(f, [cron, cron + 10], [0, 1], clamp) }}>
+      <div style={{ position: "absolute", left: 120, right: 120, top: 270, display: "flex", gap: 26, opacity: interpolate(f, [cron, cron + 10], [0, 1], clamp) }}>
         {[
-          { t: "KarryrRegister", b: "The official books. Hears every chain; cron wakes it for record dates and paydays.", c: C.lasna, w: cron },
+          { t: "KarryrRegister", b: "The books on every chain. Cron wakes it for record dates and paydays.", c: C.lasna, w: cron },
           { t: "KarryrWatchdog", b: "Re-sends any instruction not confirmed in 90 s, with more gas.", c: C.amber, w: at(id, "watchdog") },
-          { t: "KarryrGuard", b: "Watches the dividend money on every chain. Freezes on a drain.", c: "#7dd3fc", w: four },
-          { t: "MandateAgent", b: "Dividend on Unichain repays a loan on Base.", c: C.green, w: four + 6 },
+          { t: "MandateAgent", b: "Runs your standing instructions: a Unichain dividend repays a Base loan.", c: C.green, w: four },
+          { t: "KarryrGuard", b: "Watches the dividend money on every chain. Freezes on a drain.", c: "#7dd3fc", w: four + 6 },
         ].map((x) => (
           <Appear key={x.t} at={x.w} style={{ flex: 1 }}>
-            <div style={{ height: 330, borderRadius: 28, padding: 30, border: `2px solid ${x.c}`, background: "rgba(255,255,255,0.04)", boxShadow: `0 0 50px ${x.c}33`, fontFamily: SANS, color: "white" }}>
+            <div style={{ height: 320, borderRadius: 28, padding: 30, border: `2px solid ${x.c}`, background: "rgba(255,255,255,0.04)", boxShadow: `0 0 50px ${x.c}33`, fontFamily: SANS, color: "white" }}>
               <div style={{ fontSize: 22, color: x.c, fontWeight: 700, letterSpacing: 2 }}>REACTIVE CONTRACT</div>
               <div style={{ fontSize: 36, fontWeight: 800, marginTop: 12 }}>{x.t}</div>
               <div style={{ fontSize: 24, color: C.muted, marginTop: 14, lineHeight: 1.35 }}>{x.b}</div>
@@ -457,231 +619,76 @@ export function How() {
           </Appear>
         ))}
       </div>
-      <Appear at={zero} style={{ position: "absolute", left: 0, right: 0, top: 720, textAlign: "center" }}>
-        <H1 size={110}>
+      <Appear at={zero} style={{ position: "absolute", left: 0, right: 0, top: 660, textAlign: "center" }}>
+        <H1 size={104}>
           4 reactive contracts. <span style={{ color: C.green }}>0 servers.</span>
         </H1>
-      </Appear>
-    </AbsoluteFill>
-  );
-}
-const Cap = ({ c, children }: { c: string; children: React.ReactNode }) => (
-  <div style={{ marginTop: 12, fontFamily: SANS, fontSize: 21, fontWeight: 600, color: "white", display: "flex", alignItems: "center", gap: 10 }}>
-    <span style={{ width: 12, height: 12, borderRadius: 6, background: c }} />
-    {children}
-  </div>
-);
-
-/* ======================================================================= 8 PROOF */
-export function Proof() {
-  const f = useCurrentFrame();
-  const id = "proof";
-  const eq = at(id, "base");
-  const recheck = at(id, "before");
-  const mismatch = at(id, "mismatch");
-  const n = (to: number, t: number) => Math.round(interpolate(f, [t, t + 18], [0, to], clamp)).toLocaleString("en-US");
-  const terms = [
-    { k: "Base", v: 1420, c: C.base, t: eq },
-    { k: "Unichain", v: 1100, c: C.uni, t: at(id, "unichain") },
-    { k: "In flight", v: 0, c: C.amber, t: at(id, "flight") },
-  ];
-  const eqOut = interpolate(f, [recheck - 6, recheck + 8], [1, 0], clamp);
-  return (
-    <AbsoluteFill>
-      <Bg dark={false} />
-      <div style={{ position: "absolute", left: 120, top: 70 }}>
-        <Appear at={2}>
-          <Kicker color={C.ink}>KARRYR Proof · read live from the Register</Kicker>
-        </Appear>
-        <Appear at={4}>
-          <H1 color={C.ink} size={64} style={{ marginTop: 10 }}>The books always balance.</H1>
-        </Appear>
-      </div>
-      <div style={{ position: "absolute", left: 120, right: 120, top: 330, display: "flex", alignItems: "center", gap: 26, opacity: eqOut, fontFamily: SANS, color: C.ink }}>
-        {terms.map((x, i) => (
-          <React.Fragment key={x.k}>
-            <Appear at={x.t}>
-              <div style={{ width: 330, borderRadius: 28, padding: 30, background: "white", boxShadow: "0 10px 30px rgba(0,0,0,0.06)", borderTop: `6px solid ${x.c}` }}>
-                <div style={{ fontSize: 26, opacity: 0.5 }}>{x.k}</div>
-                <div style={{ fontSize: 76, fontWeight: 800 }}>{n(x.v, x.t)}</div>
-              </div>
-            </Appear>
-            <Appear at={x.t + 4}>
-              <div style={{ fontSize: 70, fontWeight: 300, opacity: 0.4 }}>{i < 2 ? "+" : "="}</div>
-            </Appear>
-          </React.Fragment>
-        ))}
-        <Appear at={at(id, "equals")}>
-          <div style={{ width: 360, borderRadius: 28, padding: 30, background: C.ink, color: "white", boxShadow: `0 0 0 4px ${C.green}, 0 20px 60px rgba(16,185,129,0.35)` }}>
-            <div style={{ fontSize: 26, opacity: 0.6 }}>Total issued</div>
-            <div style={{ fontSize: 76, fontWeight: 800 }}>
-              {n(2520, at(id, "equals"))} <span style={{ color: C.green }}>✓</span>
-            </div>
-          </div>
-        </Appear>
-      </div>
-      <Appear at={at(id, "every")} out={recheck - 6} style={{ position: "absolute", left: 120, top: 620 }}>
-        <div style={{ fontFamily: MONO, fontSize: 26, color: C.ink, background: "white", padding: "18px 26px", borderRadius: 18 }}>
-          kGOOG ledger: 1,420 + 1,100 + 0 = 2,520 · invariantHolds() = true · dividend 1,160 = 1,160 allocated + 0 + 0
-        </div>
-      </Appear>
-      {/* re-verification */}
-      <div style={{ position: "absolute", left: 120, right: 120, top: 330, display: "flex", gap: 30, opacity: interpolate(f, [recheck, recheck + 10], [0, 1], clamp) }}>
-        {[
-          { n: "Base Payout", c: C.base },
-          { n: "Unichain Payout", c: C.uni },
-        ].map((x, i) => (
-          <Appear key={x.n} at={recheck + i * 6} style={{ flex: 1 }}>
-            <div style={{ borderRadius: 28, padding: 36, background: "white", borderTop: `6px solid ${x.c}`, fontFamily: SANS, color: C.ink, boxShadow: "0 10px 30px rgba(0,0,0,0.06)" }}>
-              <div style={{ fontSize: 34, fontWeight: 700 }}>{x.n}</div>
-              <div style={{ fontSize: 26, opacity: 0.6, marginTop: 10 }}>re-checks every holder, custodian and in-flight credit against its own timestamped records</div>
-              <div style={{ fontSize: 34, fontWeight: 700, color: C.green, marginTop: 16 }}>match → funded → Ack</div>
-            </div>
-          </Appear>
-        ))}
-      </div>
-      <Appear at={mismatch} style={{ position: "absolute", left: 120, right: 120, top: 700 }}>
-        <div style={{ borderRadius: 28, padding: 34, background: "rgba(244,63,94,0.08)", border: `3px solid ${C.red}`, fontFamily: SANS, color: C.ink, display: "flex", alignItems: "center", gap: 30 }}>
-          <div style={{ fontSize: 70 }}>🔒</div>
-          <div>
-            <div style={{ fontSize: 40, fontWeight: 800, color: C.red }}>One mismatch → no Ack → nothing is paid</div>
-            <div style={{ fontSize: 24, opacity: 0.6 }}>A wrong snapshot can't move money. It stops, safely.</div>
-          </div>
-        </div>
+        <div style={{ fontFamily: MONO, fontSize: 26, color: C.muted, marginTop: 26 }}>books: Base + Unichain + in flight = total issued · checked before every payout</div>
       </Appear>
     </AbsoluteFill>
   );
 }
 
-/* ======================================================================= 9 GUARD */
-export function Guard() {
-  const f = useCurrentFrame();
-  const id = "guard";
-  const ann = at(id, "announced");
-  const leaves = at(id, "leaves");
-  const freezes = at(id, "freezes");
-  const exploit = at(id, "exploit");
-  const fb = at(id, "frozen", 0);
-  const fu = at(id, "frozen", 1);
-  const rev = at(id, "reviews");
-  const diagOut = interpolate(f, [exploit - 8, exploit + 6], [1, 0], clamp);
-  const coin = (start: number, ok: boolean, k: number) => {
-    const p = interpolate(f, [start + k * 8, start + k * 8 + 26], [0, 1], clamp);
-    return p > 0 && p < 1 ? <div key={`${start}${k}`} style={{ position: "absolute", left: 640 + p * 520, top: 520 + Math.sin(p * Math.PI) * -80, width: 40, height: 40, borderRadius: 20, background: ok ? C.green : C.red, boxShadow: `0 0 24px ${ok ? C.green : C.red}` }} /> : null;
-  };
-  const frozeP = interpolate(f, [freezes, freezes + 12], [0, 1], clamp);
-  return (
-    <AbsoluteFill>
-      <Bg />
-      <div style={{ position: "absolute", left: 120, top: 60 }}>
-        <Appear at={2}>
-          <Kicker color="#7dd3fc">KARRYR Guard · a third reactive contract</Kicker>
-        </Appear>
-      </div>
-      <div style={{ opacity: diagOut }}>
-        <Appear at={4} style={{ position: "absolute", left: 120, top: 140 }}>
-          <H1 size={58}>Money may only leave with a payment behind it.</H1>
-        </Appear>
-        <div style={{ position: "absolute", left: 220, top: 420, width: 420, height: 300, borderRadius: 30, border: `2px solid ${frozeP > 0.5 ? "#7dd3fc" : "rgba(255,255,255,0.3)"}`, background: frozeP > 0.5 ? "rgba(125,211,252,0.12)" : "rgba(255,255,255,0.04)", fontFamily: SANS, color: "white", padding: 34 }}>
-          <div style={{ fontSize: 34, fontWeight: 700 }}>Payout · dividend cash</div>
-          <Appear at={ann} style={{ marginTop: 26 }}>
-            <Pill color={C.green} size={24}>📣 Paid(Bob, 50) announced</Pill>
-          </Appear>
-          {frozeP > 0.5 && <div style={{ position: "absolute", bottom: 30, left: 34, fontSize: 54, fontWeight: 900, color: "#7dd3fc" }}>❄ FROZEN</div>}
-        </div>
-        <div style={{ position: "absolute", left: 1180, top: 470, fontFamily: SANS, color: "white", fontSize: 34, fontWeight: 600 }}>
-          {f < leaves ? (f > ann + 10 ? <span style={{ color: C.green }}>✓ explained</span> : "") : <span style={{ color: C.red }}>✗ nothing behind it → ALARM</span>}
-        </div>
-        {[0, 1].map((k) => coin(ann + 10, true, k))}
-        {[0, 1, 2].map((k) => coin(leaves + 4, false, k))}
-        <div style={{ position: "absolute", left: 1180, top: 600, display: "flex", gap: 24, opacity: frozeP }}>
-          <Chain name="Base" color="#7dd3fc" sub="❄ payouts frozen" w={300} glow={1} />
-          <Chain name="Unichain" color="#7dd3fc" sub="❄ payouts frozen" w={300} glow={1} />
-        </div>
-        <Appear at={at(id, "moves")} style={{ position: "absolute", left: 220, top: 790 }}>
-          <div style={{ fontFamily: SANS, fontSize: 36, color: "white" }}>
-            Freezing moves <b>nobody's</b> funds. An automatic withdrawal could itself be triggered by an attacker.
-          </div>
-        </Appear>
-      </div>
-      {/* the live drill */}
-      <Appear at={exploit - 4} style={{ position: "absolute", left: 120, top: 140 }}>
-        <H1 size={50}>Live drill: a deliberately vulnerable vault on Base is drained.</H1>
-      </Appear>
-      <div style={{ position: "absolute", left: 120, right: 120, top: 290, display: "flex", gap: 26 }}>
-        {[
-          { s: "shots/x-base-exploit.png", h: 1663, u: BS_B + "0x421a73…82a07f", t: exploit, c: C.red, cap: "t = 0 · exploit · 5,000 kUSD out · 13:33:31" },
-          { s: "shots/x-base-freeze.png", h: 1080, u: BS_B + "0x407e7e…abd812", t: fb, c: "#7dd3fc", cap: "+1 s · Base payouts frozen · 13:33:32" },
-          { s: "shots/x-uni-freeze.png", h: 1080, u: BS_U + "0x9a1b14…a9328d", t: fu, c: "#7dd3fc", cap: "+2 s · Unichain payouts frozen · 13:33:33" },
-        ].map((x) => (
-          <Appear key={x.s} at={x.t} y={60}>
-            <Explorer src={x.s} imgH={x.h} url={x.u} w={540} h={420} focus={{ x: 300, y: 496, w: 640, h: 40 }} zoomAt={x.t + 10} zoomTo={0.85} color={x.c} />
-            <div style={{ marginTop: 14, fontFamily: SANS, fontSize: 23, fontWeight: 700, color: x.c === C.red ? C.red : "#7dd3fc" }}>{x.cap}</div>
-          </Appear>
-        ))}
-      </div>
-      <Appear at={rev} style={{ position: "absolute", left: 120, top: 860, display: "flex", alignItems: "center", gap: 30 }}>
-        <div style={{ width: 760, height: 120, borderRadius: 18, overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.4)" }}>
-          <Img src={staticFile("shots/guard-frozen.png")} style={{ width: 1440, transform: "translate(-160px,-200px) scale(1)", transformOrigin: "0 0" }} />
-        </div>
-        <Appear at={at(id, "releases")}>
-          <Pill color={C.green} size={30}>✓ Issuer reviews · releases · everyone still owed</Pill>
-        </Appear>
-      </Appear>
-    </AbsoluteFill>
-  );
-}
-
-/* ======================================================================= 10 DASHBOARD */
+/* ======================================================================= 9 DASHBOARD */
 export function Dash() {
   const f = useCurrentFrame();
   const id = "dash";
   const conn = at(id, "connect");
   const see = at(id, "see");
   const div = at(id, "every");
-  const comp = at(id, "company");
   const move = at(id, "move");
+  const stuck = at(id, "stuck");
   const shot = f < see ? "picker" : "connected";
-  const scroll = interpolate(f, [see, div, comp, move, move + 30], [0, 120, 560, 1000, 1080], clamp);
+  const scroll = interpolate(f, [see, div, move, move + 40], [0, 120, 900, 1080], clamp);
+  const recIn = useIn(stuck, 20);
   return (
     <AbsoluteFill>
       <Bg dark={false} />
       <div style={{ position: "absolute", left: 120, top: 70 }}>
         <Appear at={2}>
-          <Kicker color={C.ink}>For holders · karryr.vercel.app/app</Kicker>
+          <Kicker color={C.ink}>Set it up once · karryr.vercel.app/app</Kicker>
         </Appear>
         <Appear at={4}>
           <H1 color={C.ink} size={60} style={{ marginTop: 10 }}>One simple dashboard.</H1>
         </Appear>
       </div>
       <Appear at={6} y={80} style={{ position: "absolute", left: 120, top: 250 }}>
-        <Browser src={shot === "picker" ? "shots/dash-empty.png" : "shots/dash-connected.png"} url={`karryr.vercel.app/app?asset=kGOOG`} w={1180} h={780} scroll={shot === "picker" ? 0 : scroll} />
+        <Browser src={shot === "picker" ? "shots/dash-empty.png" : "shots/dash-connected.png"} url={`karryr.vercel.app/app?asset=kGOOG`} w={1180} h={720} scroll={shot === "picker" ? 0 : scroll} />
       </Appear>
-      <div style={{ position: "absolute", left: 1360, top: 280, display: "flex", flexDirection: "column", gap: 20 }}>
+      <div style={{ position: "absolute", left: 1360, top: 260, display: "flex", flexDirection: "column", gap: 18 }}>
         {[
           { t: "Any wallet: MetaMask, Zerion, Rabby…", w: conn },
-          { t: "Shares on both chains", w: see },
+          { t: "Your shares on both chains", w: see },
           { t: "Every dividend → its transaction", w: div },
-          { t: "What the company announced", w: comp },
           { t: "Move shares across chains", w: move },
           { t: "Send dividends to another wallet", w: at(id, "redirect") },
           { t: "Auto-repay a loan", w: at(id, "auto") },
         ].map((x) => (
           <Appear key={x.t} at={x.w} x={40} y={0}>
-            <div style={{ width: 440, padding: "18px 24px", borderRadius: 20, background: "white", fontFamily: SANS, fontSize: 25, fontWeight: 600, color: C.ink, boxShadow: "0 10px 30px rgba(0,0,0,0.07)", borderLeft: `6px solid ${C.green}` }}>{x.t}</div>
+            <div style={{ width: 440, padding: "16px 24px", borderRadius: 20, background: "white", fontFamily: SANS, fontSize: 25, fontWeight: 600, color: C.ink, boxShadow: "0 10px 30px rgba(0,0,0,0.07)", borderLeft: `6px solid ${C.green}` }}>{x.t}</div>
           </Appear>
         ))}
+      </div>
+      {/* anyone can recover */}
+      <div style={{ position: "absolute", left: 160, top: 480, opacity: Math.min(recIn, 1), transform: `translateY(${(1 - Math.min(recIn, 1)) * 80}px)` }}>
+        <Explorer src="shots/x-base-recover.png" imgH={XH.recover} url={BS_B + "0x1ffff1546113ebbe02c807bee9f5e0ec8937807c78f4e9a226e9d3432a5f3399"} w={1100} h={380} focus={FOCUS.recover} zoomAt={stuck + 18} zoomTo={0.7} />
+        <Cap c={C.base} dark={false}>
+          Base · a missed transfer replayed by a different wallet: anyone can recover
+        </Cap>
       </div>
     </AbsoluteFill>
   );
 }
 
-/* ======================================================================= 11 CLOSE */
+/* ======================================================================= 10 CLOSE */
 export function Close() {
   const f = useCurrentFrame();
   const id = "close";
+  const borrow = at(id, "borrowing");
+  const six = at(id, "six");
+  const rateOut = interpolate(f, [six - 8, six + 4], [1, 0], clamp);
   const stats = [
-    { v: "6", k: "stocks live on testnet", w: at(id, "six") },
+    { v: "6", k: "stocks live on testnet", w: six },
     { v: "149", k: "contract tests passing", w: at(id, "hundred") },
     { v: "100%", k: "of claims linked to a real tx", w: at(id, "every") },
   ];
@@ -690,7 +697,20 @@ export function Close() {
   return (
     <AbsoluteFill>
       <Bg />
-      <div style={{ position: "absolute", left: 120, right: 120, top: 150, display: "flex", gap: 30, opacity: 1 - endP }}>
+      {/* rate lock for Aave borrowers */}
+      <div style={{ position: "absolute", left: 120, right: 120, top: 80, opacity: rateOut }}>
+        <Appear at={borrow}>
+          <Kicker>Also for Aave borrowers · no stock needed</Kicker>
+          <H1 size={60} style={{ marginTop: 10 }}>
+            Lock a fixed rate. <span style={{ color: C.green }}>Reactive settles it every period.</span>
+          </H1>
+        </Appear>
+        <Appear at={at(id, "lock")} y={50} style={{ marginTop: 44 }}>
+          <Explorer src="shots/x-base-ratelock.png" imgH={XH.ratelock} url={BS_B + "0x2f1cfd545efdc936b3aa6449ab9d94a05680f86c4f117ea5f36e8d49fe6419c0"} w={1200} h={520} focus={FOCUS.ratelock} zoomAt={at(id, "settles") + 4} zoomTo={0.75} />
+          <Cap c={C.base}>Base · a period settled from the rate-lock position by a Reactive callback</Cap>
+        </Appear>
+      </div>
+      <div style={{ position: "absolute", left: 120, right: 120, top: 150, display: "flex", gap: 30, opacity: (1 - endP) * (f >= six - 4 ? 1 : 0) }}>
         {stats.map((s) => (
           <Appear key={s.k} at={s.w} style={{ flex: 1 }}>
             <div style={{ borderRadius: 30, padding: 44, border: "2px solid rgba(255,255,255,0.15)", background: "rgba(255,255,255,0.04)", fontFamily: SANS, color: "white" }}>
@@ -701,12 +721,13 @@ export function Close() {
         ))}
       </div>
       <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", opacity: endP, transform: `scale(${0.92 + 0.08 * endP})` }}>
-        <Logo size={170} />
-        <div style={{ fontFamily: SANS, fontSize: 64, fontWeight: 700, color: "white", marginTop: 44 }}>
-          Your shares. <span style={{ color: C.green }}>Paid wherever they are.</span>
+        <Logo size={160} />
+        <div style={{ fontFamily: SANS, fontSize: 44, fontWeight: 700, color: C.green, marginTop: 40 }}>Set it once.</div>
+        <div style={{ fontFamily: SANS, fontSize: 64, fontWeight: 700, color: "white", marginTop: 10 }}>
+          Your shares, <span style={{ color: C.green }}>paid wherever they are.</span>
         </div>
         <div style={{ fontFamily: MONO, fontSize: 30, color: C.muted, marginTop: 40 }}>karryr.vercel.app · github.com/Stella112/karryr</div>
-        <div style={{ fontFamily: SANS, fontSize: 24, color: C.lasna, marginTop: 22, letterSpacing: 2 }}>BUILT ON REACTIVE NETWORK · REACTIVE OMNI BUILDATHON</div>
+        <div style={{ fontFamily: SANS, fontSize: 24, color: C.lasna, marginTop: 22, letterSpacing: 2 }}>REACTIVE OMNI BUILDATHON · SET IT AND FORGET IT TRACK</div>
       </AbsoluteFill>
     </AbsoluteFill>
   );

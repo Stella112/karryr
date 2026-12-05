@@ -408,3 +408,12 @@ Maris asked for a landing page explaining KARRYR (including how Reactive Omni is
 - Scenes: problem → KARRYR → Alice paid mid-bridge (Unichain tx 0x9e4e…2008) → guard teaser → five people (Bob's Aave repay, Base tx 0xaa44…67e2) → split vs naive liquidation → burn/react/mint on three explorers → books balance → guard drill (exploit 0x421a…a07f, freezes 0x407e…d812 / 0x9a1b…328d) → dashboard → close.
 - Render notes: a scene referenced `guard-frozen.png` outside `public/` (404 cancelled the render); with `--concurrency=6` headless Chrome crashed on the tall explorer images, `--concurrency=3` renders cleanly in ~17 min. Output `video/out/karryr-demo.mp4` (git-ignored; 34 MB).
 - Rebuild: `cd video && npm i && python gen_voice.py +8% && npx remotion render src/index.ts KarryrDemo out/karryr-demo.mp4 --concurrency=3`.
+
+## Demo video, second cut: told from the holder's side, led by the track
+- Feedback: the first cut read as a tool for the company and did not show the Set It and Forget It track. Rewritten (`video/script.json`; the first cut's script is kept as `video/script-company-cut.json`).
+- Order now: problem for a holder (lend / pool / bridge → the dividend goes to the contract) → "set it and forget it": one standing instruction (repay, reinvest, save, cold wallet) → live proof of it → Alice mid-bridge → DeFi users keep the dividend → split + ex-dividend pool → guard ("safe to forget") → Reactive flow ("nobody keeps it running") → dashboard + anyone can recover → rate lock for Aave borrowers → close with the track name. 2:47, voice at +9 %.
+- New real transactions on screen (Blockscout), with their facts from the evidence files:
+  - Bob's standing instruction: Unichain 0x7634f6b0…c5c3b4 reserved 50 kUSD at 15:59:34, Base 0xa60d58a8…20a20f burned his Aave debt at 15:59:35 (`phase12-crosschain-1796396374.json`).
+  - Ivy reinvest + save: Base 0xce64304e…2b526d, 30 kUSD reinvested (0.3014 kAAPL) and 20 kUSD saved (`phase8-options-1796300683.json`).
+  - Fay's vault deposit 0xb604776e…386776 (Fay 20 kUSD, vault 0) and Hana's sale 8 s after the record date 0xa58483d0…bdea14 (Hana 25 kUSD, buyer 0) (`phase7-rights-1796298460.json`).
+  - Ex-dividend pool 0xc9fcff37…0be6d9 (100 → 99.50), rate-lock settlement 0x2f1cfd54…6419c0, recovery replay sent by a different wallet 0x1ffff154…5f3399.

@@ -1,9 +1,9 @@
 import React from "react";
 import { AbsoluteFill, Audio, interpolate, Sequence, staticFile, useCurrentFrame } from "remotion";
-import { Alice, Close, Dash, Five, Guard, Hook, How, Proof, Solution, Split, Teaser } from "./scenes";
+import { Alice, Auto, Close, Dash, Defi, Guard, Hook, How, Solution, Split } from "./scenes";
 import { clamp, FPS, LEAD, SANS, SCENES } from "./ui";
 
-const VIEWS: Record<string, React.FC> = { hook: Hook, solution: Solution, alice: Alice, teaser: Teaser, five: Five, split: Split, how: How, proof: Proof, guard: Guard, dash: Dash, close: Close };
+const VIEWS: Record<string, React.FC> = { hook: Hook, solution: Solution, auto: Auto, alice: Alice, defi: Defi, split: Split, guard: Guard, how: How, dash: Dash, close: Close };
 export const TAIL_FRAMES = 36; // hold the end card
 export const totalFrames = SCENES.reduce((a, s) => a + s.frames, 0) + TAIL_FRAMES;
 

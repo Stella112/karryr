@@ -35,6 +35,15 @@ const shots = [
   ["x-base-exploit", BS_BASE + "0x421a737561d14fddfc68481c991480c583657cfe23b46000c0f53c987182a07f", { wait: 14000, full: true }],
   ["x-base-freeze", BS_BASE + "0x407e7e72edb229eb0235d2ba80a03014d6b26a8523a618986ef24b41ecabd812", { wait: 14000 }],
   ["x-uni-freeze", BS_UNI + "0x9a1b14feb698b12ece29769c64e2b56baead3edbcfacecc7cf202677f7a9328d", { wait: 14000 }],
+  // holder-side features (real txs)
+  ["x-base-crossrepay", BS_BASE + "0xa60d58a8d5e1fcc6549f2c95c0c6f35cf7c6e48719f72395ea95d3735520a20f", { wait: 14000, full: true }],
+  ["x-base-reinvest", BS_BASE + "0xce64304e41c3ba8916dab9bad6ac269bbe08881df083fe9ae2e44551232b526d", { wait: 14000, full: true }],
+  ["x-base-exdiv", BS_BASE + "0xc9fcff378d06a39b4eb2e159d12e1ef93a0df414aeaf309725ba335f7c0be6d9", { wait: 14000, full: true }],
+  ["x-base-hana-sell", BS_BASE + "0xa58483d03c4d6bfb70d0e52b5c0e3225a0c9c4527dc106c577abb86e37bdea14", { wait: 14000, full: true }],
+  ["x-base-fay-vault", BS_BASE + "0xb604776e0feb45a1ee5469db7800fa3168402cd74b9b9d4feeeb27c014386776", { wait: 14000, full: true }],
+  ["x-base-ratelock", BS_BASE + "0x2f1cfd545efdc936b3aa6449ab9d94a05680f86c4f117ea5f36e8d49fe6419c0", { wait: 14000, full: true }],
+  ["x-uni-reserved", BS_UNI + "0x7634f6b0ff74880d4bdb3fa8f0e374a746db926c50287c2092366d91e0c5c3b4", { wait: 14000, full: true }],
+  ["x-base-recover", BS_BASE + "0x1ffff1546113ebbe02c807bee9f5e0ec8937807c78f4e9a226e9d3432a5f3399", { wait: 14000, full: true }],
 ];
 
 const only = process.argv.slice(2);

@@ -1,0 +1,46 @@
+[
+ {
+  "id": "hook",
+  "text": "Tokenized stocks now live on many chains: in bridges, loans and vaults. But when a company pays a dividend or splits its stock, today's tools pay the wrong person, or nobody, and liquidate people who did nothing wrong."
+ },
+ {
+  "id": "solution",
+  "text": "This is KARRYR. An on-chain transfer agent, running entirely on Reactive Network. It keeps the official book of who owns what on every chain, and runs every dividend and split by itself. No servers. No keepers. No buttons."
+ },
+ {
+  "id": "alice",
+  "text": "Watch. Alice moved a hundred shares from Base to Unichain, seven seconds before the record date. A normal snapshot sees zero on both chains, and pays her nothing. KARRYR saw her shares in flight, and paid her fifty dollars on Unichain. That's the real payment, on the explorer."
+ },
+ {
+  "id": "teaser",
+  "text": "And if someone drains money on one chain, KARRYR freezes payouts on every chain. Live on testnet: Base in one second. Unichain in two."
+ },
+ {
+  "id": "five",
+  "text": "One record date. Five people. Two chains. Nobody claimed a thing. Bob's shares were locked as loan collateral. KARRYR paid Bob, not the lending contract, and his standing instruction repaid his real Aave debt in the same transaction. Dami's unvested grant: paid to Dami. Ezra's gift link: held, then delivered when he claimed."
+ },
+ {
+  "id": "split",
+  "text": "Then a ten for one split. A naive lending market liquidated Chidi. KARRYR paused both chains, rescaled every loan and price, and resumed only when both chains confirmed. Chidi stayed safe."
+ },
+ {
+  "id": "how",
+  "text": "Here's how. Every step is an event on one chain, a reaction on Reactive Network, and a callback to the other chain. A burn on Base. KARRYR's register on Lasna reacts within a second, and three seconds later the shares are minted on Unichain. Cron wakes it for record dates and paydays. A watchdog re-sends anything unconfirmed. Four reactive contracts. Zero servers."
+ },
+ {
+  "id": "proof",
+  "text": "And the books always balance. Base, plus Unichain, plus shares in flight, equals total issued, after every move. Before paying, each chain re-checks the snapshot against its own records. One mismatch, and nothing is paid."
+ },
+ {
+  "id": "guard",
+  "text": "Now the guard. Every payment is announced just before money moves. If money leaves with nothing behind it, the guard freezes every chain, and moves nobody's funds. The exploit on Base. Frozen on Base. Frozen on Unichain. The company reviews, then releases."
+ },
+ {
+  "id": "dash",
+  "text": "For holders: one simple dashboard. Connect any wallet. See your shares on both chains, every dividend with its transaction, and what the company announced. Move shares, redirect dividends, or turn on auto repay."
+ },
+ {
+  "id": "close",
+  "text": "Six stocks live on testnet. A hundred and forty nine tests. Every claim linked to a real transaction. KARRYR. Your shares, paid wherever they are."
+ }
+]
