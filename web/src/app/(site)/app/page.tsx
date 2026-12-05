@@ -30,6 +30,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <div className="mt-6 flex flex-wrap gap-2 text-sm">
           <Pill ok={!!h?.booksBalance} yes="Books balance on both chains" no="Books don’t balance" />
           <Pill ok={!!h?.funded} yes="Robot running (fuelled)" no="Robot low on fuel — events may be missed" />
+          {h?.guard &&
+            (h.guard.frozenBase || h.guard.frozenUni ? (
+              <Pill ok={false} yes="" no="Payouts frozen by the drain guard — the company is reviewing" />
+            ) : (
+              <Pill ok={h.guard.funded} yes="Drain guard on (watching both chains)" no="Drain guard low on fuel" />
+            ))}
           <span className="rounded-full border border-black/10 bg-white px-3 py-1 text-black/50">Stock: {sym} · test network</span>
         </div>
 
@@ -138,6 +144,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <G t="Dividend" b="Money the company pays per share. KARRYR finds you on either chain and pays you." />
             <G t="Split" b="1 share becomes several cheaper ones. Your total value doesn’t change." />
             <G t="Pledged on loan" b="Shares you put up as security for a loan. You still get their dividends." />
+            <G t="Drain guard" b="On protected stocks, a robot watches the dividend money on both chains. If money leaves without a payment behind it, payouts freeze on every chain until the company checks. Nobody’s money is moved." />
             <G t="Robot fuel" b="KARRYR runs on Reactive Network and pays for its work in lREACT. Low fuel means it may miss events." />
           </dl>
           <p className="mt-5 text-sm text-black/50">

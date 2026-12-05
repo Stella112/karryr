@@ -1,0 +1,51 @@
+{
+ "asset": "kGOOG",
+ "deployment": "evidence/deploy-asset-kgoog.json",
+ "guard": "0xC6a4Ba3378C0E312713FbD36b6cc316D5DA91599",
+ "drillVault": "0x818A2262C6e6224462632D0Aac30b4Fc0740Bfa4",
+ "note": "KarryrDrillVault is deliberately vulnerable (exploit() has no access control); it stands in for a treasury contract with a bug. Run by the deployer.",
+ "exploit": {
+  "chain": 84532,
+  "tx": "0x421a737561d14fddfc68481c991480c583657cfe23b46000c0f53c987182a07f",
+  "block": 67760712,
+  "time": 1796474011,
+  "drained": "5000000000"
+ },
+ "frozen": {
+  "base": {
+   "gate": "0x41e7Fa4e57c0306cD5e7A5881579Cf42eF5bA185",
+   "tx": "0x407e7e72edb229eb0235d2ba80a03014d6b26a8523a618986ef24b41ecabd812",
+   "block": 67760716,
+   "frozenAt": 1796474012,
+   "secondsAfterExploit": 1
+  },
+  "unichain": {
+   "gate": "0xa82b80039A2770f7Fff691f157240a02A3D27143",
+   "tx": "0x9a1b14feb698b12ece29769c64e2b56baead3edbcfacecc7cf202677f7a9328d",
+   "block": 69621585,
+   "frozenAt": 1796474013,
+   "secondsAfterExploit": 2
+  },
+  "eventData": "Frozen(srcChain=84532, holder=drill vault, txHash=exploit tx, amount=5000000000, rule=1 unexplained outflow) on both gates"
+ },
+ "unichainClaimWhileFrozen": "reverted 0xa8cab3d1 = Frozen()",
+ "unichainPayoutCash": {
+  "before": "999450000000",
+  "after": "999450000000"
+ },
+ "beforeDrill_noFalseAlarm": {
+  "run": "evidence/demo-five-1796473612.json",
+  "dividend1": "CLOSED 1160000000/1160000000 (Base 610000000, Unichain 550000000)",
+  "split2": "DONE (state 6)",
+  "gateFreezes": {
+   "base": 0,
+   "unichain": 0
+  }
+ },
+ "released": {
+  "base": "0xccfa2d517c60ad90425192a46f8a1ee2dc3ea5f07d642bce597b23b844c56f6f",
+  "unichain": "0x7898d18561f882a0680dc46477dd75a1ed8a0ae70c5f2a6fd497b1d089296161",
+  "by": "issuer (owner)",
+  "claimAfterRelease": "no revert (eth_call)"
+ }
+}

@@ -7,6 +7,7 @@ const SYS = "0x8888888888888888888888888888888888888888" as const;
 const sysAbi = parseAbi(["function debt(address) view returns (uint256)", "function reserves(address) view returns (uint256)"]);
 const poolAbi = parseAbi(["function price() view returns (uint256)"]);
 const issuerAbi = parseAbi(["function nextActionId() view returns (uint256)"]);
+const gateAbi = parseAbi(["function frozen() view returns (bool)", "function frozenAt() view returns (uint256)"]);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Deployment = any;
@@ -22,7 +23,17 @@ export async function health(d: Deployment) {
     lc.readContract({ address: SYS, abi: sysAbi, functionName: "reserves", args: [d.lasna.register] }).catch(() => 0n),
     lc.readContract({ address: d.lasna.register, abi: registerAbi, functionName: "multiplier" }).catch(() => 10n ** 18n),
   ]);
-  return { booksBalance: holds as boolean, totalIssued: total as bigint, funded: rd === 0n && wd === 0n, fuel: rr as bigint, mult: mult as bigint };
+  // KARRYR Guard (only stacks deployed with it): is either chain's payout frozen after a drain alarm?
+  let guard: null | { frozenBase: boolean; frozenUni: boolean; funded: boolean } = null;
+  if (d.guard?.gateBase) {
+    const [fa, fb, gd] = await Promise.all([
+      client(BASE).readContract({ address: d.guard.gateBase, abi: gateAbi, functionName: "frozen" }).catch(() => false),
+      client(UNI).readContract({ address: d.guard.gateUni, abi: gateAbi, functionName: "frozen" }).catch(() => false),
+      lc.readContract({ address: SYS, abi: sysAbi, functionName: "debt", args: [d.guard.guard] }).catch(() => -1n),
+    ]);
+    guard = { frozenBase: fa as boolean, frozenUni: fb as boolean, funded: gd === 0n };
+  }
+  return { booksBalance: holds as boolean, totalIssued: total as bigint, funded: rd === 0n && wd === 0n, fuel: rr as bigint, mult: mult as bigint, guard };
 }
 
 /** Recent and upcoming corporate actions, in plain words. */

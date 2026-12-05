@@ -60,7 +60,7 @@ def test(ref):
 R = {k: run(p) for k, p in {
     "bridge": "phase1-bridge-", "div": "phase2-dividend-1", "coll": "phase3-collateral-", "mand": "phase4-mandate-",
     "wd": "phase5-watchdog-", "split": "phase6-split-", "rights": "phase7-rights-", "opt": "phase8-options-",
-    "swap": "phase9-rateswap-", "net": "phase9-netting-", "lat": "latency-bridge-", "demo": "demo-five-", "starve": "starve-", "recov": "recovery-1", "recovdiv": "recovery-dividend-", "xc": "phase12-crosschain-"}.items()}
+    "swap": "phase9-rateswap-", "net": "phase9-netting-", "lat": "latency-bridge-", "demo": "demo-five-", "starve": "starve-", "recov": "recovery-1", "recovdiv": "recovery-dividend-", "xc": "phase12-crosschain-", "guard": "guard-drill-"}.items()}
 
 
 def T(key, path):
@@ -69,6 +69,10 @@ def T(key, path):
 
 
 CLAIMS = [
+    ("KARRYR Guard: money leaving a watched contract with no payment behind it freezes dividend payouts on every chain (live: Base +1 s, Unichain +2 s after the exploit); normal payments never trigger it; only the issuer releases.",
+     ["Phase15.t.sol:test_drainOnBase_freezesBothChains_moneyOnUnichainStays", "Phase15.t.sol:test_normalDividend_bothChains_noAlarm",
+      "Phase15.t.sol:test_holderClaims_noAlarm", "Phase15.t.sol:test_overpayment_alarms", "Phase15.t.sol:test_onlyGuardFreezes_onlyOwnerReleases"],
+     [("guard", "exploit.tx"), ("guard", "frozen.base.tx"), ("guard", "frozen.unichain.tx"), ("guard", "released.base"), ("guard", "released.unichain")]),
     ("The demo: one record date, five people, both chains — Alice mid-bridge paid (a naive snapshot pays $0), Bob paid as a depositor with his Aave debt repaid, Dami vested, Ezra's gift held then claimed, Chidi safe through a 10-for-1 split.",
      ["Phase2.t.sol:test_m2_inTransitAtCut_notYetMinted", "Phase3.t.sol:test_m8_collateralDepositorPaidLendingNot",
       "Phase4.t.sol:test_m9_mandate8020_exactAmounts_autoPaid", "Phase7.t.sol:test_allCustodyTypesInOneDividend",

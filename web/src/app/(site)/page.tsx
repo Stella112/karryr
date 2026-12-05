@@ -122,7 +122,8 @@ export default async function Landing() {
             <Step k="3" t="It updates the books" b="It records who owns what on each chain at every moment, and checks that shares on both chains always add up." />
             <Step k="4" t="It sends instructions" b="Using Reactive’s cross-chain callbacks, it tells each chain what to do: deliver shares, set up payments, apply a split." />
           </ol>
-          <div className="mt-6 grid gap-4 md:grid-cols-3">
+          <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <Mini t="A drain guard" b="A third Reactive contract watches the dividend money on every chain. If money leaves without a payment behind it, it freezes payouts on all chains at once — before an attacker reaches the next one." />
             <Mini t="Built-in clock" b="Reactive’s cron events wake the robot on a timer, so record dates and paydays happen on time without anyone triggering them." />
             <Mini t="A watchdog" b="A second Reactive contract checks every instruction was confirmed, and resends it if a message got lost." />
             <Mini t="Pay-as-you-go fuel" b="Each Reactive contract holds a little lREACT to pay for its work. If it runs out it stops hearing events — so the app shows its fuel level." />

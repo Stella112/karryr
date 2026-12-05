@@ -1,0 +1,149 @@
+{
+ "symbol": "kGOOG",
+ "deployer": "0xd76fd4ED9A8FF2CC31CaFd5B6fBeB280925Bb235",
+ "delaySeconds": 30,
+ "lasna": {
+  "register": "0x175790133756B54EeBa79bD39b8428B19f908AE5",
+  "deployTx": "0x53299c0b97702839db92fd5d4eadb52de017ff76b69d7ca084bfe42a45b60a70",
+  "depositTx": "0x97724f496217aa0555aa99c8b25cea0dcbb7c3b1251f25743319b0b466be6ca4",
+  "watchdog": "0xbBFF069ED6cf0717A3BEED1305351755C5a065DC",
+  "watchdogDeployTx": "0xacb2c1a18de8ec92590de813f2be154cddad8b8a228022c5c8c91c1b4751b7c3",
+  "setWatchdogTx": "0x79b86332c972013241313f208df30b2c0e3176258f5db62e15225a34b8ef39f9",
+  "watchdogDepositTx": "0x618dbd79d265ebc1d619dc740e9c6e08675e90d497ad38f701f874cc108538fd"
+ },
+ "reserveBase": "1000000000000",
+ "crossChain": {
+  "relay": "0x9A4643db54a7C555E6793AB51E982E33CC14B8a2",
+  "relayDeployTx": "0xcdc861e5e59c34fcdc7aa0095d93d856233eecc3bdd981eb257a3db845742177",
+  "inbox": "0x06D8FF0Ff9C7307cea37bFeE1cbcC2a246112655",
+  "inboxDeployTx": "0x041e0b2b6fa76253bdb2f90d5af5e16344d523d5ddcf109aec3b092b808c31df",
+  "agent": "0x89DF0677426ea1A879e5bb11D4DEbA4ce80b8116",
+  "agentDeployTx": "0xce6f6365acc019085fc4651337b17e46ee0626282258b4cfa8be8f7999fca1b7",
+  "agentDepositTx": "0x4b0dab2e019b68e179b3393422e792b21dd7d1d84641730c258210ed4b25a984",
+  "payoutSetRelayTx": "0x58695ec968244ffbffc97b4e30ff3a85a1d2540547f865cd5215d410224edb59",
+  "mandatesSetIncomeSourceTx": "0x6628e3dc3468d47e349d00a9dd6d3c94e69d7a11a37ff6cb58cb68c79522c04c",
+  "inboxFloatMintTx": "0x5a652ba876cd9d581de61bb9ed307cd19e503634feac2b2fb2e24ff0f2f09ee2"
+ },
+ "escrow": {
+  "address": "0x7F46140E9823767046e9c8BCf06580E24cadDF9a",
+  "deployTx": "0xf640b8675a5618654af021d03647e6304456b38124efcbebef16db128ee1ee1e",
+  "addCustodianTx": "0xcdd9fc81a1814d11422109bd3a0acddbf47a32fd229cbb377c601b1ac3bec081"
+ },
+ "rights": {
+  "vesting": "0xa41cC5D035157505c460A19BEF4482D4E1486499",
+  "vestingDeployTx": "0xef84320ab2dd3370de11b1cbfe1f33faf6a8a6a6d3f9eca8c3e2b56405349698",
+  "claimLink": "0x59AbDf3b355582DCA0CB0e7dC901dFF030486850",
+  "claimLinkDeployTx": "0x885eea3a358f8ed7e542ba7a6fa9936bbebfaf3d7761f6bf1bb037188119c1b7",
+  "vault": "0xc7F5cf5851B4dAd780Aa436B1f915857Bdce4729",
+  "vaultDeployTx": "0x47bcf15d32cbb4edd3166fb921e281425930ad03fd3886f9693503b3992ddeba",
+  "addCustodianVestingTx": "0x638b6042b29980890dcc289550aa73f2566c1b7a99c7e24f49a13524dbe78b15",
+  "addCustodianClaimLinkTx": "0x4ab8b699fbb286be3f935eb966b7affbbc124423ddac43765b2cc148080ebddf",
+  "addCustodianVaultTx": "0x0d9ebf1a657f44db0d1f09a84a442429f071fb7bfd7ca3342e96a9bf48ed1add"
+ },
+ "sync": {
+  "pool": "0x273189BD76EC33510b3701b866FBA38CFD230E31",
+  "poolDeployTx": "0x6cad366f95a1d1f3731bb88f6e075c8579a8cf79ce301139775eef73ef8c75ba",
+  "orders": "0xEA9871595fD4CC7786021a9B4eBbab8BB8e2c941",
+  "ordersDeployTx": "0x32edef940654ca3a0f2c41d542aac7af743bc47620ab3520889923a0f64fe7a3",
+  "alerts": "0xBE27a8a6c6Ba9c8Ccc32a06B40534B505603b280",
+  "alertsDeployTx": "0x4cdd66b7cffd358f3fd3fa763f0f622d5153c8c67d8e86f564355d0fe42d941d",
+  "naiveLendingControlMarket": "0x9f2b85BFC8E6e27844c2d3B76cDaaEB44C2d8051",
+  "naiveDeployTx": "0xe39c3694220b7a16ee0b4a33a7339ff3d7753d7b69d2ff7ca725b30fff533393",
+  "poolSetControl": "0xbb447bb576ac7d9fcf762e84a9f8d3ca375f73b1ae323855afdaab353baf70e0",
+  "ordersSetControl": "0x47e0b94e8deabbe1f0f9a4cd3c486096f061e493b3b827760415ea16fa6d8171",
+  "alertsSetControl": "0xb8e5df43e344ec215076132778f5f7b917fcc08155f23b53dc403cf86ae2103e",
+  "baseSetSplitTargets": "0xf62447471e3cdb7ce5e8556800923839d41d321170a2d561a638a4e9a515ffd7",
+  "uniSetSplitTargets": "0x491ef978588e9d453169c88f0e8ec25469523a21c6f2cf2b6153797c43c27f54",
+  "naiveLiquidity": "0x1c98bd2cb62fdfba11b80b911bbc9b5de51e50937e7cba158d35b4cf199bf7d1",
+  "optionsBase": "0xCa39A773dF542C1386532c4AE849bD2C16Ab593f",
+  "optionsBaseDeployTx": "0x78cabdba5f878e7e8e1b7dc9b4fc00c7d6eba70ded83f074dc3ef11fec00c6f3",
+  "poolUni": "0x2b6558785faE87103403B5C4FB01b8ddEF7CF026",
+  "poolUniDeployTx": "0x2c4e270e3a602b8ec3852292ab1b6d0a9eb53169d131b3433e9c5163385900ee",
+  "ordersUni": "0x05E4623F45eaFfD00Edb532310bB408C5970036a",
+  "ordersUniDeployTx": "0xfa72916144ffbc0590edd68546e8a14fc8660c928e9426e01fdaa4cd41300fe9",
+  "alertsUni": "0x822a8bf0d6f33c86b65d95147761E6aC3631283B",
+  "alertsUniDeployTx": "0x2945e829dbd2da5abb56d5ddf581e58989a583460576deb74115c0b94b7357d5",
+  "optionsUni": "0x351A5e2d60B5E414915aEd395F13A1aA7282Ab87",
+  "optionsUniDeployTx": "0xd59242f83aef908366bd8cbfd1e52d7e26d6e58cce9fe7e809c16efb67066e5f",
+  "setControlTxs": [
+   "0x73cb43eb9cba3b63b453162d526b67aaacccdb407255d29d706697f20525f1f1",
+   "0x5c1d5c3542e5bc69553834cf39dcf18f2daf94ad48d4556dd2e69872e3e69f46",
+   "0x87ebde75141acfc4c9a887fac1636a90b0648b7d7766e4659c9201b07dd75c2e",
+   "0xf7a3f8cefb51769fa87b68ad6d58ca14f99b277f33003e97b882a5c033764026",
+   "0x7ffd62a6481470cc72d5b2e8910064b4263221c530c85ea0c5c3d7e6eb311792"
+  ]
+ },
+ "issuer": {
+  "address": "0xa16c947Dc139dcA59d7cD2AF00a00be25198C513",
+  "deployTx": "0xd946950a57f41044c8e2f38deda70f4384aa86e1b7f85fabe94568e46df6c17a"
+ },
+ "mandates": {
+  "address": "0xDd2466D6FEFe08192F79049AB12FBdb8D5A7d6fE",
+  "deployTx": "0xdeb6c675413dcd340b5556a1e0fa775cc92b0d0a47a72250c1e4129adda3ccdb",
+  "setPayoutTx": "0x053fa9df416234389aed54d0c654c51ab7f4ab4a3d6a7c1406cde2b7175209a3",
+  "payoutSetMandatesTx": "0xbabcd2659ef5b1fd5685f6753f29beb44ff181ef9ad1ad220fdbd2cd030b6e2b",
+  "router": "0x84fE0ac9BDd9CE44228e5Bf782D312eCC20B91A5",
+  "routerDeployTx": "0x32c26a2168f8284bc528cca5b872cf17d2180035a66a454f4720c25f28948b6d",
+  "routerFloatMintTx": "0xd24a9a564f20737877db4d1f0545e606674acd1230009f8cc3ef012ffa32b88b",
+  "aavePool": "0x8bAB6d1b75f19e9eD9fCe8b9BD338844fF79aE27",
+  "aaveUsdc": "0xba50Cd2A20f6DA35D788639E581bca8d0B5d4D5f",
+  "aaveFaucet": "0xD9145b5F45Ad4519c7ACcD6E0A4A82e83bB8A6Dc"
+ },
+ "baseSepolia": {
+  "control": "0x8CafF31bd43C994AE115a250bAC41570084F252C",
+  "stock": "0x7Aa70D9125DE8c6B2e5809F93a207775E29cfED6",
+  "bridge": "0x3C615Cf13876a770e81fC3fc10FF4EA17220D53c",
+  "kusd": "0xDc56b3781F01150dcaE012Fd5278675ceff1E356",
+  "payout": "0x956f58D194906C9c7e0cfAa4d3f61F22b4605085",
+  "lending": "0xe581efB59362c58652A4acba5Aa02f67672Ea325",
+  "txs": {
+   "control": "0x1b52290418a8924275bd9a40177a89cecb236937e2152db48d099e99cd42f87b",
+   "stock": "0x3b8fc7456bb56003886a219be10b11a973e2088263a49306ba97f18f3602066b",
+   "bridge": "0x4ec504dbda7b3274544430c4a46c39b5fec965f99c86513e2f797effcd804527",
+   "kusd": "0x0c10af7995cd4167a8a68f0a023b3b2e7466c533b8b56bc6ef70c0b96e29284b",
+   "payout": "0x9553bc106b09be88abdafb97c19d94e7bb163659f3362050629fae093b41ca1e",
+   "setBridge": "0x419c6cb5b07a5822a76ae4e25438334b5e5542e5e814fd8fd7665f94982705b0",
+   "setTargets": "0x9ef2868a1aa8cbc5b431b442790b8fc81066711e2f86fa205ea2cb2291515aad",
+   "reserveMint": "0xcb38bd98412a3a409207f328230d8be5958eac768fc6cde4bedf67f6722d705d",
+   "lending": "0xcad32077a175be2b2b4aae5cf513cb379487a7b2013e8c7ce276b58868a22420",
+   "lendingLiquidity": "0xe41ad7f0e1c73b4b240cad303f6346d900cd5773fcbf552d78b5797d53dcf841",
+   "lendingSetControl": "0x32f2212017591502d2b4d8f839ddfde96272ae77bf1e711828e40bedb35ad0d2"
+  }
+ },
+ "unichainSepolia": {
+  "control": "0x78d0320d048e299499975d59D6f1498D58792730",
+  "stock": "0x0036D527D2B0b9CD4777dc0907a90d3F00AB100c",
+  "bridge": "0x8524d9dD8B137Ec4357983071f1aF34cA66E855B",
+  "kusd": "0xE285AFbA4122220CCF1e042c74615Bf3954C7F59",
+  "payout": "0x76c722Aeb9E40ADD997A76B2E671cB340eCBa5cF",
+  "lending": "0x8EfF22A6891cC36BDA75b2Bba85f3A3E30e8A715",
+  "txs": {
+   "control": "0xb894d9b7d6b53fe9d793f44f791480a13bfd3737ba5ad45018f1c93ee8ca986c",
+   "stock": "0x6cb8b5addd58213b3b21ea405d24486e8097df584aa41644934a370ac20b0673",
+   "bridge": "0x8c214781d78d11c35ca84dfb16d21a5fc0fb20df1b1a482f1d5a062b8982e7e1",
+   "kusd": "0x5e04158d04a819280e17e42088364840c04e81be52d38aa42dcd563c9a501728",
+   "payout": "0x1091cafc89e69b47d78438c5a482fa643a5a0b88f112709a0b021f6260914c77",
+   "setBridge": "0x05bb1a5a683cad5e025251c1e52eed70eda62a154bc79dac94f8e8f046e4589f",
+   "setTargets": "0x1c7a6a1529f364ac637c8a18acabdfde7f8fc64cff99be5e838a771e158f7850",
+   "reserveMint": "0xbc2c84db9c55e81931ee80de57bf5d378d8d3c4b8cf0d1a7ebecd2edf6a227c4",
+   "lending": "0x5d19c1ee43d177f72a9925d631cf4644051570525d49f9b152beded36a2bf757",
+   "lendingLiquidity": "0xf1c769c415fefce39eaaf55a87ae36059a7c47230f01405f37ce2e1389ed2527",
+   "lendingSetControl": "0x191f3d95594041b653cb2ac2b4236b43b2624cd2269178bb498d50404b651b1b"
+  }
+ },
+ "guard": {
+  "guard": "0xC6a4Ba3378C0E312713FbD36b6cc316D5DA91599",
+  "guardDeployTx": "0xf1640a5d459a7a6ce2c1eec51d031153b2ceef5bc1ab0008d56ac4b7f3ce318e",
+  "guardDepositTx": "0xcf1064e2e723306b516305a4e284fcf78df3ffc9a1092f3d25224bb7f82bed19",
+  "gateBase": "0x41e7Fa4e57c0306cD5e7A5881579Cf42eF5bA185",
+  "gateBaseDeployTx": "0x62e554deb271f45e16145f8d6ab15bb9013bc232e3253de7d0f6232298e16974",
+  "gateUni": "0xa82b80039A2770f7Fff691f157240a02A3D27143",
+  "gateUniDeployTx": "0xad002b9d7def13a034b04c69c77a76fe6b8c3c211192406e007c6ae85defd6e0",
+  "payoutSetGateBaseTx": "0xfbd82478b25387a2934dd4700f6978607d893d6e148de70f2bca6e0c9e603de2",
+  "payoutSetGateUniTx": "0x32f5eb2afba303015b699328380aaeda2bc34c66f2774f276fd035ec50232df5",
+  "drillVault": "0x818A2262C6e6224462632D0Aac30b4Fc0740Bfa4",
+  "drillVaultDeployTx": "0xa48292e666bdfe675bb6a8e81d4353487ae19da01272c5c7205fbd4a4313c79c",
+  "drillSeedTx": "0x5581b91e9eb6a36c86da9c41c7c395d5295ba3a30125aba8483a43eaabd9aeb6",
+  "drillSeed": "5000000000"
+ }
+}
