@@ -1,0 +1,26 @@
+===== addresses (698 chars)
+Reactive Lasna testnet (not mainnet), with Base Sepolia + Unichain Sepolia. kGOOG stack:
+Lasna: Register 0x175790133756B54EeBa79bD39b8428B19f908AE5 | Watchdog 0xbBFF069ED6cf0717A3BEED1305351755C5a065DC | Guard 0xC6a4Ba3378C0E312713FbD36b6cc316D5DA91599 | MandateAgent 0x89DF0677426ea1A879e5bb11D4DEbA4ce80b8116
+Base: Control 0x8CafF31bd43C994AE115a250bAC41570084F252C | Payout 0x956f58D194906C9c7e0cfAa4d3f61F22b4605085 | Mandates 0xDd2466D6FEFe08192F79049AB12FBdb8D5A7d6fE
+Unichain: Control 0x78d0320d048e299499975d59D6f1498D58792730 | Payout 0x76c722Aeb9E40ADD997A76B2E671cB340eCBa5cF
+All 6 stocks + every address with deploy tx: github.com/Stella112/karryr/blob/master/docs/VERIFIED_ADDRESSES.md
+
+===== loops (878 chars)
+Bridge: Base burn 0xe34f3f768671a46ab45175457e1306a37e650c93abd6d6a27b87388281ef59b5 -> Lasna reaction 0x94052bc01ca3cc50f30b707e512fb61454880c8ce925f3147cb2093414d3495b -> Unichain mint 0x0ae34a92ff0763e00c0a8d335314f0850afd484366cd39869177cc277d460861
+Standing instruction (Unichain dividend repays Aave on Base, no user action): Unichain 0x7634f6b0ff74880d4bdb3fa8f0e374a746db926c50287c2092366d91e0c5c3b4 -> Lasna 0x3c76125921cd4e1d2fc2784f4557c05319b372bf747e7157c199ee95fa05aa00 -> Base repay 0xa60d58a8d5e1fcc6549f2c95c0c6f35cf7c6e48719f72395ea95d3735520a20f
+Drain guard: Base exploit 0x421a737561d14fddfc68481c991480c583657cfe23b46000c0f53c987182a07f -> freeze Base 0x407e7e72edb229eb0235d2ba80a03014d6b26a8523a618986ef24b41ecabd812 + Unichain 0x9a1b14feb698b12ece29769c64e2b56baead3edbcfacecc7cf202677f7a9328d
+More: github.com/Stella112/karryr/blob/master/docs/CLAIMS.md
+
+===== latency (744 chars)
+We're in Set It and Forget It, but measured it: 25 live Base -> Unichain bridge transfers, timed from block timestamps on all three chains.
+- Base event -> Lasna reaction: p50 0 s, p95 1 s
+- Lasna -> Unichain callback: p50 3 s, max 4 s
+- End to end: p50 38 s, of which 30 s is a safety delay we add on purpose; without it p50 8 s, max 13 s (rest is Cron10 tick granularity).
+How: a script sends the transfers, reads the Base Burn, Lasna TransferQueued/MintRequested and Unichain BridgeMint events, and subtracts block timestamps; each chain's clock bias was checked before and after (within 1.6 s).
+Drain drill: freezes landed 1 s (Base) and 2 s (Unichain) after the exploit.
+Table: github.com/Stella112/karryr/blob/master/docs/JUDGE.md#latency
+
+===== hardest (781 chars)
+Keeping reactive contracts funded. When one runs out of lREACT it goes into debt and Reactive stops delivering its events; with Cron10 ticking every 10 s, an always-on contract burns lREACT even when idle. A dividend stalled for about 7 hours this way. We learned to budget deposits per reaction and watch reserves/debt on the system contract, and built for it: a Watchdog that re-sends unconfirmed commands with more gas, a funding alarm, and recovery anyone can run to replay missed events.
+Second: callback gas. Callbacks pass through a proxy that uses ~180k gas, so a 300k mint failed; we sized every callback with tests and keep every react() under 700k. And since each callback receiver accepts one reactive sender, the drain guard needed its own gate contract on each chain.
+
